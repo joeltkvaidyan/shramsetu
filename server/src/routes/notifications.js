@@ -22,6 +22,7 @@ router.get("/my", authenticate, requireWorker, async (req, res) => {
         sender_name: r.notification_id.sender_name,
         department: r.notification_id.department,
         is_broadcast: r.notification_id.is_broadcast,
+        event: r.notification_id.event ?? null,
         is_read: r.is_read,
         read_at: r.read_at,
         created_at: r.notification_id.createdAt,

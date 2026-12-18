@@ -5,7 +5,7 @@ import { Screen } from "../components/Screen";
 import { BottomNav } from "../components/BottomNav";
 import { GrievanceStatusBadge } from "../components/GrievanceStatusBadge";
 import { SkeletonList } from "../components/ui";
-import { Loader2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { api } from "../api/client";
 import type { Grievance } from "../types";
 
@@ -22,7 +22,7 @@ export default function GrievanceListPage() {
   const load = () => {
     setLoading(true);
     setLoadError(false);
-    const params: any = { limit: 100 };
+    const params: { limit: number; status?: string; category?: string } = { limit: 100 };
     if (filterStatus) params.status = filterStatus;
     if (filterCategory) params.category = filterCategory;
     api
@@ -37,12 +37,41 @@ export default function GrievanceListPage() {
   return (
     <>
       <Screen title={t("grievance.title")}>
-        <button
-          onClick={() => navigate("/worker/grievances/new")}
-          className="btn-primary mb-4 flex items-center justify-center gap-2 !w-auto px-6 py-3.5 text-base mx-auto"
-        >
-          <Plus className="h-5 w-5" aria-hidden="true" /> {t("grievance.fileNew")}
-        </button>
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink-secondary">
+            {t("grievance.subtitle", "Track every complaint and its status")}
+          </p>
+          <button
+            onClick={() => navigate("/worker/grievances/new")}
+            className="inline-flex min-h-tap items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+          >
+            <Plus className="h-5 w-5" aria-hidden="true" /> {t("grievance.fileNew")}
+          </button>
+        </div>
+
+        {/* Status tabs */}
+        <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by status">
+          {[
+            { key: "", label: t("grievance.allStatus") },
+            { key: "submitted", label: t("grievance.status.submitted") },
+            { key: "under_review", label: t("grievance.status.under_review") },
+            { key: "resolved", label: t("grievance.status.resolved") },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setFilterStatus(tab.key)}
+              aria-pressed={filterStatus === tab.key}
+              className={`min-h-tap shrink-0 rounded-full border px-4 text-xs font-semibold transition ${
+                filterStatus === tab.key
+                  ? "border-brand-600 bg-brand-600 text-white"
+                  : "border-line bg-surface-raised text-ink-secondary hover:border-brand-300"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
         {/* Search and Filter */}
         <div className="mb-4 space-y-2">
@@ -56,7 +85,7 @@ export default function GrievanceListPage() {
           />
           <div className="flex gap-2">
             <select
-              className="input-field flex-1 text-sm"
+              className="input-field hidden flex-1 text-sm sm:block"
               aria-label={t("grievance.allStatus")}
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
@@ -77,12 +106,22 @@ export default function GrievanceListPage() {
             >
               <option value="">{t("grievance.allCategories")}</option>
               <option value="unpaid_wages">💰 {t("grievance.categories.unpaid_wages")}</option>
-              <option value="workplace_safety">⚠️ {t("grievance.categories.workplace_safety")}</option>
-              <option value="harassment_abuse">🛡️ {t("grievance.categories.harassment_abuse")}</option>
-              <option value="illegal_termination">🚫 {t("grievance.categories.illegal_termination")}</option>
+              <option value="workplace_safety">
+                ⚠️ {t("grievance.categories.workplace_safety")}
+              </option>
+              <option value="harassment_abuse">
+                🛡️ {t("grievance.categories.harassment_abuse")}
+              </option>
+              <option value="illegal_termination">
+                🚫 {t("grievance.categories.illegal_termination")}
+              </option>
               <option value="document_issue">📄 {t("grievance.categories.document_issue")}</option>
-              <option value="employer_dispute">💼 {t("grievance.categories.employer_dispute")}</option>
-              <option value="insurance_claim">🏥 {t("grievance.categories.insurance_claim")}</option>
+              <option value="employer_dispute">
+                💼 {t("grievance.categories.employer_dispute")}
+              </option>
+              <option value="insurance_claim">
+                🏥 {t("grievance.categories.insurance_claim")}
+              </option>
               <option value="accommodation">🏠 {t("grievance.categories.accommodation")}</option>
               <option value="other">📋 {t("grievance.categories.other")}</option>
             </select>
@@ -96,14 +135,17 @@ export default function GrievanceListPage() {
         ) : loadError ? (
           <div className="flex flex-col items-center gap-2 py-10 text-center">
             <p className="text-sm text-gray-500">{t("grievance.loadError")}</p>
-            <button onClick={load} className="text-sm font-semibold text-brand-600 dark:text-brand-400 underline">
+            <button
+              onClick={load}
+              className="text-sm font-semibold text-brand-600 dark:text-brand-400 underline"
+            >
               {t("common.retry")}
             </button>
           </div>
         ) : grievances.length === 0 ? (
           <p className="text-gray-400 text-center py-10">{t("grievance.noComplaints")}</p>
         ) : (
-          <div className="space-y-3 pb-10">
+          <div className="grid gap-3 pb-10 sm:grid-cols-2">
             {grievances
               .filter((g) => {
                 if (!searchQuery) return true;
@@ -124,21 +166,38 @@ export default function GrievanceListPage() {
                   <div className="flex items-start justify-between gap-2 mb-1.5">
                     <span className="text-xs font-mono text-gray-400">{g.complaint_number}</span>
                     <div className="flex gap-1">
-                      {g.priority === 'urgent' && <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded">🔴 {t("grievance.priorityUrgent")}</span>}
-                      {g.priority === 'high' && <span className="text-xs bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded">🟠 {t("grievance.priorityHigh")}</span>}
-                      {g.escalated && <span className="text-xs bg-red-500 text-white px-1.5 py-0.5 rounded animate-pulse">{t("grievance.status.escalated")}</span>}
+                      {g.priority === "urgent" && (
+                        <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded">
+                          🔴 {t("grievance.priorityUrgent")}
+                        </span>
+                      )}
+                      {g.priority === "high" && (
+                        <span className="text-xs bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded">
+                          🟠 {t("grievance.priorityHigh")}
+                        </span>
+                      )}
+                      {g.escalated && (
+                        <span className="text-xs bg-red-500 text-white px-1.5 py-0.5 rounded animate-pulse">
+                          {t("grievance.status.escalated")}
+                        </span>
+                      )}
                       <GrievanceStatusBadge status={g.status} />
                     </div>
                   </div>
-                  <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{g.subject}</p>
+                  <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">
+                    {g.subject}
+                  </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                    {t(`grievance.categories.${g.category}`)} · {new Date(g.created_at).toLocaleDateString()}
+                    {t(`grievance.categories.${g.category}`)} ·{" "}
+                    {new Date(g.created_at).toLocaleDateString()}
                   </p>
                   {g.sla_deadline && (
                     <p className="text-xs text-gray-400 mt-1">
                       ⏰ {t("grievance.due")}: {new Date(g.sla_deadline).toLocaleDateString()}
-                      {new Date(g.sla_deadline) < new Date() && g.status !== 'resolved' && (
-                        <span className="text-red-500 font-semibold ml-1">({t("grievance.overdue")})</span>
+                      {new Date(g.sla_deadline) < new Date() && g.status !== "resolved" && (
+                        <span className="text-red-500 font-semibold ml-1">
+                          ({t("grievance.overdue")})
+                        </span>
                       )}
                     </p>
                   )}

@@ -13,7 +13,11 @@ export interface Worker {
   recovery_key_set?: boolean;
 }
 
-/** One row of the public “find a worker” directory (privacy-safe by design). */
+/**
+ * One row of the worker directory. The base shape is the privacy-safe public
+ * listing; a signed-in employer/household account also receives `phone` from
+ * /directory/workers so it can call the worker about work.
+ */
 export interface PublicWorker {
   id: string;
   worker_code: string;
@@ -25,6 +29,8 @@ export interface PublicWorker {
   current_state: string | null;
   rating: { average: number | null; count: number };
   gov_accepted: true;
+  /** Present only on the signed-in /directory/workers response. */
+  phone?: string | null;
 }
 
 export interface PublicWorkersResponse {
@@ -37,7 +43,14 @@ export interface PublicWorkersResponse {
 export interface RatingSummary {
   average: number | null;
   count: number;
-  latest: { id: string; rater_role: string; rater_display_name: string; stars: number; comment: string | null; created_at: string }[];
+  latest: {
+    id: string;
+    rater_role: string;
+    rater_display_name: string;
+    stars: number;
+    comment: string | null;
+    created_at: string;
+  }[];
 }
 
 export interface DocumentItem {
@@ -138,9 +151,17 @@ export interface GrievanceComment {
 }
 
 export interface GrievanceDetail extends Grievance {
+  /** Derived deadline clock, so the worker sees the same clock as the office. */
+  days_since_filed?: number | null;
+  days_to_deadline?: number | null;
+  sla_overdue?: boolean;
   attachments: GrievanceAttachment[];
   timeline: GrievanceStatusLogItem[];
   comments?: GrievanceComment[];
+  /** The worker's own outcome answer — a desk closure is not a fix. */
+  resolution_confirmed_at?: string | null;
+  reopened_at?: string | null;
+  reopen_count?: number;
   worker_rating?: number | null;
   worker_feedback?: string | null;
   feedback_at?: string | null;
@@ -164,6 +185,58 @@ export interface WageSummary {
   total_paid: number;
   total_unpaid: number;
   period: string;
+}
+
+/** One unpaid day on the printable wage evidence sheet. */
+export interface WageEvidenceDay {
+  date: string;
+  employer_name: string | null;
+  agreed: number;
+  paid: number;
+  owed: number;
+  /** True when the employer's own record corroborates the day. */
+  confirmed: boolean;
+  /** Present only when the day is an employer engagement — the slip ask target. */
+  engagement_id: string | null;
+  wage_slip_number: string | null;
+  slip_request_status: "pending" | "fulfilled" | "declined" | null;
+}
+
+export interface WageEvidenceEmployer {
+  name: string | null;
+  days: number;
+  agreed: number;
+  paid: number;
+  owed: number;
+  confirmed_days: number;
+  self_reported_days: number;
+  entries: WageEvidenceDay[];
+}
+
+/**
+ * The worker's own claim record. `limitations` are codes, not sentences, so
+ * each language renders its own honest caveat instead of falling back to
+ * English on the one page a labour office reads.
+ */
+export interface WageEvidencePack {
+  generated_at: string;
+  worker: { name: string | null; code: string | null };
+  period: { from: string; to: string; days: number };
+  totals: {
+    days_claimed: number;
+    agreed: number;
+    paid: number;
+    owed: number;
+    confirmed_days: number;
+    self_reported_days: number;
+  };
+  by_employer: WageEvidenceEmployer[];
+  /**
+   * Fully paid employer days with no Form V slip. Not money owed — an evidence
+   * gap the worker can act on by asking for the slip.
+   */
+  paid_without_slip: WageEvidenceDay[];
+  limitations: string[];
 }
 
 /**

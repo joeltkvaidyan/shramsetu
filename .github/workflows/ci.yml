@@ -54,6 +54,68 @@ jobs:
       - name: Compile check (syntax errors fail the build)
         run: python -m compileall app rag main.py -q
 
+  # The compose file is the deployment story; a stack nobody boots in CI drifts
+  # until the day it is needed. This job builds the real images, starts the
+  # database and API (NOT the AI service: its first boot downloads multi-GB
+  # models), waits for readiness, runs the HTTP smoke, and verifies the audit
+  # chain inside the container.
+  compose-boot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write a CI .env (secrets generated per run, never committed)
+        run: |
+          cat > .env <<EOF
+          MONGO_INITDB_ROOT_USERNAME=root
+          MONGO_INITDB_ROOT_PASSWORD=ci-root-pass
+          MONGODB_URI=mongodb://root:ci-root-pass@mongo:27017/shramsetu?authSource=admin
+          JWT_SECRET_KEY=$(openssl rand -hex 32)
+          OTP_PEPPER=$(openssl rand -hex 32)
+          DOC_MASTER_KEY=$(openssl rand -base64 32)
+          BOOTSTRAP_ADMIN_PASSWORD=CiAdmin@2026
+          CORS_ORIGINS=http://localhost
+          SMS_PROVIDER=terminal
+          SMS_ALLOW_TERMINAL=true
+          EOF
+      - name: Validate compose interpolation
+        run: docker compose config --quiet
+      - name: Build and start MongoDB
+        run: docker compose up -d --build --no-deps mongo
+      - name: Wait for MongoDB healthcheck
+        run: |
+          for i in $(seq 1 60); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' shramsetu-mongo || echo starting)
+            echo "mongo: $status"
+            [ "$status" = "healthy" ] && exit 0
+            sleep 5
+          done
+          echo "MongoDB did not become healthy" >&2
+          docker compose logs mongo
+          exit 1
+      - name: Build and start the API against that database
+        run: docker compose up -d --build --no-deps server
+      - name: Wait for readiness
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/health/ready | grep -q '"status":"ready"'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "API did not become ready" >&2
+          docker compose logs server
+          exit 1
+      - name: HTTP smoke (auth, funnel, patterns, 404s)
+        run: BASE_URL=http://127.0.0.1:8000 GOV_PASSWORD=CiAdmin@2026 node server/scripts/e2e-smoke.mjs
+      - name: Audit chain verifies inside the running container
+        run: docker compose exec -T server node scripts/verify-audit-chain.js
+      - name: Container logs
+        if: always()
+        run: docker compose logs --no-color --tail=200 server mongo
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
   frontend-build:
     runs-on: ubuntu-latest
     defaults:
@@ -67,6 +129,17 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Locale parity (all 6 languages, no silent English fallbacks)
+        run: npm run i18n:check
+      # Fails if tokens.css and tokens.json disagree, or if any colour pair the
+      # app renders drops under WCAG AA (4.5:1 text / 3:1 UI).
+      - name: Design tokens (contrast + single source of truth)
+        run: npm run contrast:check
+      # --max-warnings 0 so a new `any` cannot land as a "warning" nobody reads.
+      - name: Lint (hooks rules, jsx-a11y, no escape-hatch types)
+        run: npm run lint -- --max-warnings 0
+      - name: Format check (Prettier)
+        run: npm run format:check
       - name: Typecheck (covers src/**/*.test.tsx too)
         run: npx tsc -b
       - name: Unit + component tests (vitest + jsdom)

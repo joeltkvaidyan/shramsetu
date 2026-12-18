@@ -1,0 +1,129 @@
+/*
+ * Design tokens.
+ *
+ * `--color-*` values are asserted against design/tokens.json by
+ * scripts/check-contrast.mjs, which also computes WCAG contrast for every pair
+ * the app renders. Editing a hex here without editing tokens.json fails CI, and
+ * so does a pair that drops under 4.5:1 (text) or 3:1 (UI) — the point is that a
+ * worker reading a wage claim on a sunlit phone never gets grey-on-grey.
+ *
+ * Palette: deep forest green (#075c3b), emerald (#128653), muted gold accent
+ * (#d9a441), warm off-white surfaces (#f8faf6) and pure white cards.
+ *
+ * Scale below the palette is deliberately coarse: 48px minimum tap targets,
+ * four radii, two motion durations. A welfare form is not a place for taste.
+ */
+
+:root {
+  /* Type scale. 17px base, not 16: the default size is read by people who may
+     not know the app or the script well, and one extra pixel is the cheapest
+     legibility win available. `--text-scale` is the A/A+/A++ control. */
+  --font-base: 17px;
+  --text-scale: 1;
+  --leading-body: 1.55;
+  --leading-tight: 1.25;
+  --tracking-body: 0;
+
+  /* 48px is the floor for anything tappable (WCAG 2.5.5 / Android Material). */
+  --tap-min: 48px;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1rem;
+  --radius-full: 9999px;
+
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Light theme — forest green on warm off-white, white cards, soft grey lines. */
+  --color-surface: #f8faf6;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunken: #edf2ed;
+  --color-text-primary: #17251e;
+  --color-text-secondary: #3c5045;
+  --color-text-muted: #566b5f;
+  --color-border: #dce5dd;
+  --color-border-strong: #667c70;
+  --color-brand: #075c3b;
+  --color-brand-hover: #054c31;
+  --color-on-brand: #ffffff;
+  --color-accent: #d9a441;
+  --color-on-accent: #17251e;
+  --color-danger: #b3261e;
+  --color-on-danger: #ffffff;
+  --color-success: #0e6b43;
+  --color-on-success: #ffffff;
+  --color-warning: #8a5a00;
+  --color-on-warning: #ffffff;
+  --color-focus: #1e5f8a;
+}
+
+.dark {
+  /* Night theme: deep green-charcoal with a lifted mint brand step. */
+  --color-surface: #0e1a14;
+  --color-surface-raised: #16261d;
+  --color-surface-sunken: #08110c;
+  --color-text-primary: #f1f6f2;
+  --color-text-secondary: #cbdbd0;
+  --color-text-muted: #a3b8aa;
+  --color-border: #27392f;
+  --color-border-strong: #7e9788;
+  --color-brand: #6fd3a4;
+  --color-brand-hover: #8fe0b9;
+  --color-on-brand: #052a1b;
+  --color-accent: #e8bd6a;
+  --color-on-accent: #231800;
+  --color-danger: #ff9e93;
+  --color-on-danger: #2a0505;
+  --color-success: #8adfae;
+  --color-on-success: #04220c;
+  --color-warning: #f5c86b;
+  --color-on-warning: #2a1a00;
+  --color-focus: #8cc8f0;
+}
+
+/* High contrast is a layer on top, not a third choice: it keeps the light/dark
+   surfaces' meaning (an inverted card is still a card) while forcing maximum
+   separation. Declared after .dark so it wins when both classes are present. */
+.hc {
+  --color-surface: #000000;
+  --color-surface-raised: #0a0a0a;
+  --color-surface-sunken: #000000;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #ffffff;
+  --color-text-muted: #e5e5e5;
+  --color-border: #ffffff;
+  --color-border-strong: #ffffff;
+  --color-brand: #7ef0b8;
+  --color-brand-hover: #a6f7cf;
+  --color-on-brand: #000000;
+  --color-accent: #ffd77a;
+  --color-on-accent: #000000;
+  --color-danger: #ff9a9a;
+  --color-on-danger: #000000;
+  --color-success: #8dffa8;
+  --color-on-success: #000000;
+  --color-warning: #ffe066;
+  --color-on-warning: #000000;
+  --color-focus: #7dd3fc;
+}
+
+/* The five Indic scripts sit low in the Latin line box and their matras collide
+   when tracking is tight, so they get their own metrics instead of inheriting
+   the Latin ones. */
+:root:lang(hi),
+:root:lang(bn),
+:root:lang(te),
+:root:lang(ta),
+:root:lang(ml) {
+  --leading-body: 1.65;
+  --tracking-body: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0.01ms;
+    --motion-base: 0.01ms;
+  }
+}

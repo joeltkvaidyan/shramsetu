@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { ChatMessage } from "../models/Document.js";
+import { User } from "../models/User.js";
 import { authenticate, requireWorker } from "../middleware/auth.js";
 import { config } from "../config.js";
 import { validateAudioUpload } from "../utils/fileValidation.js";
@@ -10,6 +11,38 @@ const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.maxUploadMb * 1024 * 1024 } });
 
 const LANGS = ["en", "hi", "bn", "te", "ta", "ml"];
+
+/**
+ * Withdrawal of AI consent is a real stop, not a settings toggle.
+ *
+ * The privacy notice promises that chat text and voice are sent to a third
+ * party only with consent. If a worker withdraws it, the assistant must stop
+ * answering and stop transcribing — reading history and deleting it stay
+ * available, because those never leave the platform. A legacy account that
+ * never set the flag is not treated as a withdrawal; only an explicit
+ * `consent_withdrawn_at` with consent off is.
+ */
+async function requireAiConsent(req, res, next) {
+  try {
+    const user = await User.findById(req.userId).select(
+      "consent_ai_processing consent_withdrawn_at is_active",
+    );
+    if (!user || user.is_active === false) {
+      return res.status(401).json({ detail: "Account disabled or removed." });
+    }
+    if (user.consent_withdrawn_at && user.consent_ai_processing !== true) {
+      return res.status(403).json({
+        detail:
+          "You withdrew consent for AI processing. The assistant and voice input are off until you allow it again in Settings → Privacy.",
+        code: "ai_consent_withdrawn",
+      });
+    }
+    next();
+  } catch (err) {
+    console.error("[chat/consent]", err.message);
+    res.status(503).json({ detail: "Could not check your privacy settings." });
+  }
+}
 
 /**
  * Strip obvious PII before text reaches ANY external provider (Groq LLM,
@@ -63,7 +96,7 @@ function unavailableAnswer(lang) {
 }
 
 // POST /api/v1/chat/ask { question, language }
-router.post("/ask", authenticate, requireWorker, async (req, res) => {
+router.post("/ask", authenticate, requireWorker, requireAiConsent, async (req, res) => {
   const question = String(req.body?.question || "").trim();
   const language = LANGS.includes(req.body?.language) ? req.body.language : "en";
   if (!question) return res.status(422).json({ detail: "question is required" });
@@ -122,7 +155,7 @@ router.delete("/history", authenticate, requireWorker, async (req, res) => {
 });
 
 // GET /api/v1/chat/speak?text=&language= → audio blob from ai-service TTS
-router.get("/speak", authenticate, requireWorker, async (req, res) => {
+router.get("/speak", authenticate, requireWorker, requireAiConsent, async (req, res) => {
   try {
     const text = String(req.query.text || "").slice(0, 500);
     const language = LANGS.includes(req.query.language) ? req.query.language : "en";
@@ -141,7 +174,7 @@ router.get("/speak", authenticate, requireWorker, async (req, res) => {
 });
 
 // POST /api/v1/chat/transcribe (multipart: file, ?language=) → { text }
-router.post("/transcribe", authenticate, requireWorker, upload.single("file"), async (req, res) => {
+router.post("/transcribe", authenticate, requireWorker, requireAiConsent, upload.single("file"), async (req, res) => {
   try {
     if (!req.file) return res.status(422).json({ detail: "file is required" });
     // Audio-only uploads, hard size cap — validated BEFORE any forwarding.

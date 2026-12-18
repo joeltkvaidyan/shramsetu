@@ -6,8 +6,10 @@ secure encrypted document wallet, grievance filing with tracking, a
 jurisdiction-scoped government dashboard with notifications and audit logs,
 and a **multilingual AI welfare assistant** — RAG over curated government
 scheme documents — with **voice in/out**. The worker dashboard also carries a
-**QR digital ID card** and a **wage diary** that can pre-fill an unpaid-wages
-grievance (a day already recorded as fully paid is locked from further edits).
+**QR digital ID card** — which states whether the worker is insured today, and
+whether a labour office checked that policy — and a **wage diary** that can
+pre-fill an unpaid-wages grievance (a day already recorded as fully paid is
+locked from further edits).
 
 Trust is gated on both sides of the work: **new WORKER and EMPLOYER accounts
 both start pending and a jurisdiction labour office must accept them** before
@@ -16,8 +18,10 @@ ratings). Accepted employers can self-post job listings that carry an honest
 "labour-office accepted" poster signal (never a listing certification), and
 **households (the general public) get their own account**: they post area-
 scoped work requests, workers see them ranked by the same explainable matcher,
-and phone numbers pass between the two sides **only after the worker accepts**
-— `tel:`/`sms:` buttons appear on both dashboards, nothing is shown publicly.
+and both the employer and household dashboards list the contact number of
+labour-office accepted workers with `tel:`/`sms:` buttons. Contact numbers are
+never public — `/public/workers` omits them and the open directory is gone;
+only a signed-in employer or household account can read them.
 The RAG corpus further answers the questions the 2026 evidence showed are
 actually failing on the ground: the 8-May-2026 final Labour-Code grievance
 path (GRC at 20+ workers; contract-labour grievance → principal-employer
@@ -29,6 +33,23 @@ honestly-scoped AAWAZ explainer (status uncertain, enrolment reported closed
 [docs/SOCIAL_IMPACT.md](docs/SOCIAL_IMPACT.md).
 
 Supported languages: **English, Hindi, Bengali, Telugu, Tamil, Malayalam**.
+
+## Interface
+
+The public homepage (`/`) is a redesigned landing page with the ShramSetu
+brand mark, hero imagery (`frontend/public/images/`), service highlights,
+scheme and help sections, language selector and links to the existing role
+picker. Signed-in workers get a shared forest-green sidebar shell
+(`frontend/src/components/layout/AppShell.tsx`, desktop and tablet) plus the
+existing bottom dock on mobile; the worker dashboard adds a Digital Worker ID
+card, quick services, recent activity and an AI assistant card. Login screens
+share a two-column `AuthShell`. The government console keeps every existing
+tab and adds a desktop sidebar and a real monthly worker-registration chart
+(`monthly_registrations` from `GET /government/dashboard/stats`).
+
+Colours follow the design tokens in `frontend/src/design/tokens.css`:
+primary `#075C3B`, emerald `#128653`, muted gold `#D9A441`, warm off-white
+`#F8FAF6`, white cards, charcoal text. The contrast gate checks these tokens.
 
 ## Architecture (polyglot microservices)
 
@@ -121,8 +142,8 @@ npm run dev
 
 # 2) AI service → http://127.0.0.1:8100   (first /ask or /speak downloads models)
 cd ai-service
-  # Windows
-#   venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8100          # macOS/Linux .\venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8100
+  #   venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8100   # macOS/Linux
+#   .\venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8100   # Windows
 
 # 3) Frontend → http://localhost:5173
 #    (vite.config.ts sets port 5173. It serves HTTPS instead when a dev
@@ -134,7 +155,7 @@ npm run dev
 ```
 
 `server/.env` and `ai-service/.env` hold dev values (see the matching
-`.env.example` files). Both services need `AI_INTERNAL_KEY` (same rando./venv/Scripts/python.exe -m uvicorn main:app --host 127.0.0.1 --port 8100 m
+`.env.example` files). Both services need `AI_INTERNAL_KEY` (the same random
 value in both files) — the AI service rejects unauthenticated requests.
 On boot the server auto-creates the bootstrap admin **create-only** (never
 resets its password) and, when `SEED_DEMO_DATA=true` (dev default), seeds
@@ -142,26 +163,32 @@ demo workers/grievances if the users collection is empty.
 
 ## Demo credentials (development only)
 
-| Role | Where | Credentials |
-|---|---|---|
-| Superadmin | `/government/login` | `ADMIN001` / `Admin@123` (sees everything + audit logs) |
-| State official (Kerala) | `/government/login` | `KL001` / `Kerala@123` (sees all Kerala) |
-| District official (Ernakulam) | `/government/login` | `EKM001` / `Ernakulam@123` (sees only Ernakulam) |
-| Worker (password) | `/worker/login` → 🔑 tab | `9555500101` … `9555500110`, password `Worker@123` |
-| Worker (OTP) | `/worker/login` → 📱 tab | any seeded mobile → OTP appears **only in the server terminal** |
+The seeded accounts are fixtures created by `SEED_DEMO_DATA=true`, and their
+logins are listed in the `DEV SEED ACCOUNTS` block at the end of
+[`server/.env.example`](server/.env.example). They are deliberately not repeated
+here: a credential table in a README is the first thing a scraper finds, and the
+same table invites carrying a demo password into a real deployment.
+
+The server refuses to boot in production with `SEED_DEMO_DATA=true` or the
+default `BOOTSTRAP_ADMIN_PASSWORD`, so these accounts cannot exist in a
+production database created by this code.
 
 ## Tests and verification
 
 | Suite | Command | Covers |
 |---|---|---|
-| Server unit/security | `cd server && npm test` | 200 tests: scoping, ownership, upload crypto, rate limits, auth hardening, wage parity (incl. paid-day lock), superadmin officials monitoring, employer acceptance gate, job posting and applicant consent-reveal, citizen service requests, engagement loop (offer → accept → confirm shift → payment) with its transition and diary rules |
-| Frontend unit/component | `cd frontend && npm test` | 61 tests: wallet PIN lockout, auth-gate routing, status badge a11y, i18n bundle parity |
+| Server unit/security | `cd server && npm test` | 393 tests: scoping, ownership, upload crypto, document-wallet PIN (scrypt, lockout, wallet tokens), cookie sessions (httpOnly, CSRF, refresh rotation/reuse, logout revocation, one role probe, idempotent grievance/wage submissions), rate limits, trust proxy, auth hardening, wage parity (incl. paid-day lock), superadmin officials monitoring, employer acceptance gate, job posting and applicant consent-reveal, citizen service requests, engagement loop (offer → accept → confirm shift → payment) with its transition and diary rules, insurance records (expiry-derived status, masking, jurisdiction-scoped verification, one warning per policy, CSV scope), SLA escalation (one rung per sweep, no duplicate escalation, grace window, scoped overdue view), notification fan-out and its SMS opt-in, SMS budget, DPDP consent/export/erasure, audit hash chain, establishment patterns, batch muster confirm |
+| Frontend unit/component | `cd frontend && npm test` | 190 tests: idempotency keys (retry reuses, success resets), offline queue replay decisions, session module (CSRF echo, single silent refresh, one role probe, no token storage), role guard states, wallet unlock/idle-lock behaviour, offline-cache AES-GCM round trip and LRU, auth-gate routing, status badge a11y, i18n bundle parity |
 | AI service | `cd ai-service && venv/Scripts/python -m pytest` | 92 tests: corpus integrity, loader, RAG contract, PII, prompt injection, cold-start readiness, STT transcribe regression |
 | End-to-end checks | `cd server && npm run verify` | 34 live checks across both services (incl. wage round trip, paid-day lock, SOS route removed, officials monitoring). Expects the seeded demo dataset — after registering test workers run `npm run demo:reset` or the seed-count checks fail. A check that needs an external provider we have no working key for prints `SKIP` with the reason instead of silently disappearing, and is never counted as a pass |
 | RAG eval harness | `venv/Scripts/python eval/run_eval.py` | hit@1/hit@3, retrieval refusals, per-language → `eval/RESULTS.md` |
 
 All four run in CI on every push (`.github/workflows/ci.yml`): server tests,
 AI-service tests, frontend typecheck + tests + build, and a dependency audit.
+A separate `compose-boot` job starts MongoDB and the API with docker compose,
+waits for `/health/ready`, runs `server/scripts/e2e-smoke.mjs` and verifies the
+audit hash chain. It boots only those two services: the AI container downloads
+multi-GB models and cannot run inside a CI job.
 
 ### Wage slips (Form V) and the muster roll (Form IX)
 
@@ -197,6 +224,76 @@ as "not recorded". Nothing is invented to fill a statutory box.
 The Form IX attendance-cum-muster roll is built only from engagements whose shift
 was confirmed as worked: `GET /api/v1/records/muster-roll?month=2027-03` (JSON) or
 `…/muster-roll/print` (printable HTML).
+
+### Insurance on the ID card, and what it does not claim
+
+A worker can record accident, hospital, disability or death cover on their ID
+card: insurer, policy number, sum insured and validity dates. The card and the
+page behind its QR code then answer one narrow question — **is this person
+covered today** — and say who vouched for the answer.
+
+There is deliberately no `is_insured` flag. Status is recomputed from
+`valid_from`/`valid_to` on every read (`server/src/utils/insurance.js`), so a
+card printed last week cannot keep claiming cover that lapsed on Tuesday.
+
+Two levels of trust, and the difference is printed rather than implied:
+
+| Shown to a household | Where it comes from |
+|---|---|
+| "Cover declared by the worker, not yet checked by an office" (amber) | the worker typed it in |
+| "Checked by a labour office" (green) | an official verified it in the console |
+
+`GET /api/v1/public/verify/worker/:code` returns the insurer, coverage, sum
+insured, end date and **only the last four digits** of the policy number; the
+full number is visible to the worker and to a jurisdiction-scoped official, who
+needs it to check the policy with the insurer. Every verification writes an
+`insurance.verify` audit entry, an official can only verify workers inside their
+own jurisdiction (403 otherwise), and a verified policy cannot be deleted by the
+worker (409). The page states plainly that whether a particular claim is paid is
+the insurer's decision, not ShramSetu's.
+
+A sweep (`server/src/utils/insuranceReminders.js`) runs at boot and every 12
+hours: a worker whose cover ends within 30 days, or ended within the last 30
+days, gets one in-app notification per policy. The claim on the notification is
+an atomic update filtered on `reminder_sent_at: null`, so a restart or a second
+API instance cannot send the same warning twice. The worker's own panel also
+shows "cover ends in N days" directly, because an inbox a worker never opens is
+not a reminder.
+
+The labour office gets an **Insurance** tab: scoped policy rows, a **Mark
+verified** action and a CSV export of the register that re-uses the same scope
+helper as the on-screen list, so a download can never contain a worker the
+official cannot already see.
+
+This is a record of cover, not a live insurer feed: connecting to an IRDAI
+licensed insurer's API needs partner credentials this project does not hold, and
+the code does not pretend otherwise.
+
+### When a deadline is missed
+
+Every grievance carries a deadline derived from its priority — `urgent 7 ·
+high 14 · medium 30 · low 45` days. A promise nobody enforces is worse than no
+promise, so the deadline drives a two-rung ladder
+(`server/src/utils/slaEscalation.js`):
+
+| Rung | When | Told |
+|---|---|---|
+| 1 | the deadline passes and the complaint is still open | the district labour office |
+| 2 | it is still open 7 days later | the state labour office |
+
+Each rung is taken by an atomic claim filtered on the level the sweep expects
+to find (`escalation_level: {$lt: 1}` / `=== 1`), so a restart or a second API
+instance cannot escalate the same complaint twice, and the worker's timeline
+gains exactly one entry per rung, so the worker is told rather than left
+guessing.
+Every escalation writes a `grievance.escalate` / `grievance.escalate_state`
+audit entry.
+
+Only open grievances climb. A complaint closed on day 40 of a 14-day SLA was
+late, but escalating a closed file tells nobody anything actionable, so it is
+left alone. The console's **Overdue** tab lists breaches in the official's
+jurisdiction — oldest deadline first, with days late and which office has
+already been told — using the same scope filter as every other government list.
 
 ### Evidence reaching a complaint, and how a rating is labelled
 
@@ -252,8 +349,31 @@ cmd //c "npm run test:direct"                    # or hand it to cmd
 ```
 
 All three forms exit non-zero when a test fails; `test:direct` does not swallow
-the status. Confirmed counts at the time of writing: **server 120/120**,
-**frontend 61/61**.
+the status. Confirmed counts at the time of writing: **server 393/393**,
+**frontend 190/190**.
+
+### Privacy rights, retention and the audit chain
+
+- **DPDP requests are self-service** under `/api/v1/account`: `GET /consent`,
+  `POST /consent/ai/grant|withdraw`, `GET /export` (a JSON copy of the worker's
+  own data) and `POST /erasure`. Erasure is anonymisation, not deletion: the
+  worker's free text and evidence are removed, and the complaint/engagement
+  records stay as shells so an officer's audit trail is not silently rewritten.
+  Withdrawing AI consent makes `/chat/ask`, `/chat/speak` and `/chat/transcribe`
+  answer **403 `ai_consent_withdrawn`** server-side; the UI hides the controls as
+  well, but the server is the enforcement point.
+- **Retention:** `node server/scripts/purge-retention.js` removes expired
+  retention rows. It is a script, not a scheduler — a deployment must run it on
+  a timer.
+- **Audit hash chain:** every audit row carries `prev_hash`/`entry_hash`, and
+  `GET /api/v1/government/audit-chain` (superadmin) verifies the chain;
+  `node server/scripts/verify-audit-chain.js` does the same from a shell. The
+  chain lives in the same database, so it detects edits made through the app or
+  a careless script, but it is not anchored to an external system.
+- **Backups:** `server/scripts/backup-mongo.sh` and `restore-mongo.sh` are real
+  `mongodump`/`mongorestore` wrappers. They were written here and not run
+  against Docker (Docker is not installed on this machine), so treat the restore
+  drill as unverified until you run it once.
 
 ## Production notes (honest scope)
 
@@ -263,20 +383,46 @@ set, `BOOTSTRAP_ADMIN_PASSWORD` is changed from the default,
 `OTP_ECHO_ENABLED=false`, `SEED_DEMO_DATA=false`, `DOC_MASTER_KEY` is set
 and `MONGODB_URI` is not the in-memory instance.
 
+OTP delivery is the one door into an account, so it is wired to real gateways:
+`SMS_PROVIDER=msg91|twilio|webhook|terminal` (`server/src/services/smsAdapter.js`).
+A gateway failure removes the OTP row and answers **502 "Could not send OTP"**,
+so a worker is never told a code is coming when it is not. Production refuses to
+boot with `SMS_PROVIDER=terminal` unless `SMS_ALLOW_TERMINAL=true` is set
+deliberately for a demonstration where no worker signs in by OTP.
+
+`docker-compose.yml` ships that demonstration opt-in as its default, so a fresh
+clone boots instead of refusing to start; the server logs a warning on every
+boot while terminal delivery is in effect. A deployment real workers sign in to
+sets a gateway provider and `SMS_ALLOW_TERMINAL=false`.
+
+The API exposes `/health` (liveness, never touches MongoDB) and `/health/ready`
+(503 until the DB connection is up), and closes the listener then the Mongo
+connection on SIGTERM so a deploy does not cut a wage entry or grievance
+mid-write.
+
+Status-change SMS is **opt-in** (`SMS_NOTIFY_EVENTS=true`) and separate from
+OTP. In-app notifications are always written; the SMS copy is fire-and-forget and
+never fails the action that caused it. MSG91 free-text SMS needs
+`MSG91_NOTIFY_TEMPLATE_ID` (a Flow template); without it the sender reports
+"unsupported" instead of silently dropping the message. Spend is capped per day
+by `SMS_DAILY_BUDGET` and `SMS_PER_RECIPIENT_DAILY_BUDGET`; the counters live in
+process memory, so a multi-instance deployment needs a shared store.
+
 Still needed for a real deployment:
-- A real SMS gateway for OTP delivery (the terminal printer in
-  `server/src/routes/auth.js` must be replaced), and real HTTPS/TLS
-  termination.
+- Gateway credentials (`MSG91_AUTH_KEY` + `MSG91_TEMPLATE_ID`, or Twilio, or a
+  `SMS_WEBHOOK_URL`) and real HTTPS/TLS termination. No gateway credentials were
+  available while building this, so real delivery is untested.
 - Object storage with server-side encryption for uploads if running multi-node.
 - The AI service needs a free Groq API key (console.groq.com) for grounded
   LLM answers; retrieval and honest refusals still work without it.
 - Push notifications (FCM) and persistent media for chat/attachments.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
-[docs/SECURITY.md](docs/SECURITY.md) (threat model + known limitations),
-[DEMO.md](DEMO.md) (timed demo script, credentials, troubleshooting) and
-[VIVA_QA.md](VIVA_QA.md) (likely examiner questions with defensible answers).
-[WORKFLOW.md](WORKFLOW.md) is the code walkthrough for the viva.
+[docs/SECURITY.md](docs/SECURITY.md) (threat model + known limitations) and
+[DEMO.md](DEMO.md) (timed demo script, troubleshooting).
+[WORKFLOW.md](WORKFLOW.md) is the code walkthrough, and
+[academic/](academic/) holds the presentation deck, viva question bank and the
+superseded FastAPI-era documents — none of it is part of the shipped product.
 
 ## Deploy (production)
 
@@ -300,7 +446,7 @@ docker compose up -d
 # 3. Confirm every service is healthy before serving traffic.
 docker compose ps          # every service "healthy" (not "starting" or "unhealthy")
 curl -s http://localhost:8100/health/ready      # ai-service: true when warm
-curl -s http://localhost:8000/health            # server: 200 {status:"ok"}
+curl -s http://localhost:8000/health/ready      # server: 200 {status:"ready"}
 wget -qO- http://localhost/                     # frontend: index.html (SPA)
 
 # 4. Load a demo worker, verify the proxy chain is live.

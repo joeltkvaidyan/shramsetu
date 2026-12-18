@@ -104,6 +104,8 @@ services:
       - DEBUG=false
       - MONGODB_URI=${MONGODB_URI}
       - JWT_SECRET_KEY
+      # HMAC key for stored OTP digests; assertProductionSafe() requires it.
+      - OTP_PEPPER
       - AI_SERVICE_URL=http://ai-service:8100
       - AI_INTERNAL_KEY
       - BOOTSTRAP_ADMIN_PASSWORD
@@ -111,6 +113,22 @@ services:
       - OTP_ECHO_ENABLED=false
       - SEED_DEMO_DATA=false
       - DOC_MASTER_KEY
+      # OTP delivery. A fresh clone has no gateway, so the default is the
+      # DEMO opt-in: codes print to this log and the production guard stays
+      # satisfied — the stack boots, but nobody receives an SMS. For a real
+      # deployment set SMS_PROVIDER=msg91|twilio|webhook AND
+      # SMS_ALLOW_TERMINAL=false; the server warns at boot while terminal
+      # delivery is in use in production.
+      - SMS_PROVIDER=${SMS_PROVIDER:-terminal}
+      - SMS_ALLOW_TERMINAL=${SMS_ALLOW_TERMINAL:-true}
+      - SMS_SENDER_ID=${SMS_SENDER_ID:-SHRMST}
+      - MSG91_AUTH_KEY
+      - MSG91_TEMPLATE_ID
+      - TWILIO_ACCOUNT_SID
+      - TWILIO_AUTH_TOKEN
+      - TWILIO_FROM
+      - SMS_WEBHOOK_URL
+      - SMS_WEBHOOK_TOKEN
       - CORS_ORIGINS=${CORS_ORIGINS}
       - REDIS_URL=redis://redis:6379
     deploy:

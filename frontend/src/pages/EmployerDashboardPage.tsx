@@ -2,17 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
-  ArrowRight,
   Briefcase,
   ClipboardList,
   Clock,
   LogOut,
+  MessageSquare,
+  Phone,
   Plus,
   Search,
   Star,
   Users,
 } from "lucide-react";
-import { employerApi, clearEmployerToken } from "../api/client";
+import { employerApi, apiErrorDetail, httpStatus } from "../api/client";
+import { signOut } from "../api/session";
 import { apiErrorMessage } from "../api/client";
 import type { PublicWorker, PublicWorkersResponse } from "../types";
 import { Button } from "../components/ui/Button";
@@ -21,6 +23,20 @@ import { Badge } from "../components/ui/Badge";
 import { Avatar } from "../components/ui/Avatar";
 import { EmptyState } from "../components/ui/EmptyState";
 import { StatCard, StatGrid } from "../components/ui/StatCard";
+
+/** A worker's ask for the Form V slip on one paid engagement. */
+type SlipRequestRow = {
+  id: string;
+  status: string;
+  note: string | null;
+  engagement: {
+    id: string;
+    worker_name: string;
+    worker_code: string | null;
+    work_date: string;
+    expected_amount: number;
+  } | null;
+};
 import { Modal } from "../components/ui/Modal";
 
 /** Fresh profile from /auth/employer/me — the acceptance gate state lives here. */
@@ -49,6 +65,7 @@ interface EmployerJob {
 }
 
 const WAGE_PERIODS = ["day", "week", "month"];
+const WAGE_BASES = ["day", "hour", "piece", "week", "month"];
 const WORK_TYPES = ["daily", "part_time", "full_time", "seasonal"];
 
 export default function EmployerDashboardPage() {
@@ -67,6 +84,10 @@ export default function EmployerDashboardPage() {
   // Job posting + my listings (employer self-service, gov-accepted only).
   const [occupations, setOccupations] = useState<string[]>([]);
   const [myJobs, setMyJobs] = useState<EmployerJob[] | null>(null);
+  const [slipRequests, setSlipRequests] = useState<SlipRequestRow[] | null>(null);
+  const [slipBusy, setSlipBusy] = useState<string | null>(null);
+  const [decliningRequest, setDecliningRequest] = useState<string | null>(null);
+  const [declineReason, setDeclineReason] = useState("");
   const [showPostForm, setShowPostForm] = useState(false);
   const [postForm, setPostForm] = useState({
     title: "",
@@ -84,6 +105,16 @@ export default function EmployerDashboardPage() {
   });
   const [postBusy, setPostBusy] = useState(false);
 
+  // One-day attendance sheet: date + the workers who turned up, all on the
+  // same wage basis and rate. Posts to /records/muster-roll/confirm, which
+  // writes one engagement per worker and never overwrites an existing one.
+  const [musterDate, setMusterDate] = useState(new Date().toISOString().slice(0, 10));
+  const [musterBasis, setMusterBasis] = useState("day");
+  const [musterRate, setMusterRate] = useState("");
+  const [musterSelected, setMusterSelected] = useState<Record<string, boolean>>({});
+  const [musterBusy, setMusterBusy] = useState(false);
+  const [musterResult, setMusterResult] = useState<string | null>(null);
+
   // Rating modal state
   const [ratingWorker, setRatingWorker] = useState<PublicWorker | null>(null);
   const [stars, setStars] = useState(5);
@@ -92,10 +123,10 @@ export default function EmployerDashboardPage() {
   const [ratingBusy, setRatingBusy] = useState(false);
 
   useEffect(() => {
-    if (!localStorage.getItem("employer_token")) {
-      navigate("/employer/login", { replace: true });
-      return;
-    }
+    // No localStorage gate here: the session is a cookie (session.ts purges
+    // legacy token keys), and RoleRoute already asked the server who is
+    // reading. /auth/employer/me below is the real gate — a 401/403 signs out
+    // and returns to the login screen.
     // Refresh the acceptance status from the server on every visit —
     // localStorage snapshots go stale the moment the office decides.
     employerApi
@@ -103,13 +134,13 @@ export default function EmployerDashboardPage() {
       .then((res) => {
         setProfile(res.data);
         localStorage.setItem("employer_user", JSON.stringify(res.data));
-        return employerApi.get("/public/occupations");
+        return employerApi.get("/directory/occupations");
       })
       .then((res) => setOccupations(res?.data?.occupations ?? []))
       .catch((err) => {
-        const status = err?.response?.status;
+        const status = httpStatus(err);
         if (status === 401 || status === 403) {
-          clearEmployerToken();
+          void signOut();
           localStorage.removeItem("employer_user");
           navigate("/employer/login", { replace: true });
         }
@@ -118,7 +149,9 @@ export default function EmployerDashboardPage() {
         if (cached) {
           try {
             setProfile(JSON.parse(cached));
-            void employerApi.get("/public/occupations").then((r) => setOccupations(r?.data?.occupations ?? []));
+            void employerApi
+              .get("/directory/occupations")
+              .then((r) => setOccupations(r?.data?.occupations ?? []));
           } catch {
             /* ignore malformed cache */
           }
@@ -129,9 +162,11 @@ export default function EmployerDashboardPage() {
   const load = useCallback(async () => {
     setError("");
     try {
-      const res = await employerApi.get<PublicWorkersResponse>("/public/workers", {
+      // Signed-in listing: unlike /public/workers this one carries the
+      // worker's contact number so the employer can call them directly.
+      const res = await employerApi.get<PublicWorkersResponse>("/directory/workers", {
         params: Object.fromEntries(
-          Object.entries({ name: search, place, occupation }).filter(([, v]) => v)
+          Object.entries({ name: search, place, occupation }).filter(([, v]) => v),
         ),
       });
       setWorkers(res.data.workers);
@@ -143,7 +178,6 @@ export default function EmployerDashboardPage() {
 
   // My postings + their applicant counts, reloaded on demand.
   const loadMyJobs = useCallback(async () => {
-    if (!localStorage.getItem("employer_token")) return;
     try {
       const res = await employerApi.get("/jobs/posted");
       setMyJobs(res.data.jobs ?? []);
@@ -152,10 +186,54 @@ export default function EmployerDashboardPage() {
     }
   }, []);
 
+  // Workers waiting on their Form V slip. The slip stays employer-issued —
+  // this list only says who is waiting and for which paid day.
+  const loadSlipRequests = useCallback(async () => {
+    try {
+      const res = await employerApi.get("/wage-slips/requests");
+      setSlipRequests(res.data.requests ?? []);
+    } catch {
+      setSlipRequests([]);
+    }
+  }, []);
+
   useEffect(() => {
     void load();
     void loadMyJobs();
-  }, [load, loadMyJobs]);
+    void loadSlipRequests();
+  }, [load, loadMyJobs, loadSlipRequests]);
+
+  const issueSlip = async (request: SlipRequestRow) => {
+    if (!request.engagement) return;
+    setSlipBusy(request.id);
+    setError("");
+    try {
+      await employerApi.post("/wage-slips", { engagement_id: request.engagement.id });
+      setNote(`Wage slip issued for ${request.engagement.worker_name}.`);
+      await loadSlipRequests();
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setSlipBusy(null);
+    }
+  };
+
+  const declineSlip = async (request: SlipRequestRow) => {
+    setSlipBusy(request.id);
+    setError("");
+    try {
+      await employerApi.post(`/wage-slips/requests/${request.id}/decline`, {
+        reason: declineReason.trim(),
+      });
+      setDecliningRequest(null);
+      setDeclineReason("");
+      await loadSlipRequests();
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setSlipBusy(null);
+    }
+  };
 
   const setPostField = (key: keyof typeof postForm, value: string) =>
     setPostForm((f) => ({ ...f, [key]: value }));
@@ -179,13 +257,67 @@ export default function EmployerDashboardPage() {
         contact_phone: postForm.contact_phone.trim() || undefined,
       });
       setNote("✅ Listing posted. Workers can now find it in their matched jobs.");
-      setPostForm((f) => ({ ...f, title: "", description: "", work_location: "", wage_min: "", wage_max: "", contact_phone: "" }));
+      setPostForm((f) => ({
+        ...f,
+        title: "",
+        description: "",
+        work_location: "",
+        wage_min: "",
+        wage_max: "",
+        contact_phone: "",
+      }));
       setShowPostForm(false);
       void loadMyJobs();
-    } catch (err: any) {
-      setError(err?.response?.data?.detail || "Could not post the listing.");
+    } catch (err) {
+      setError(apiErrorDetail(err) || "Could not post the listing.");
     } finally {
       setPostBusy(false);
+    }
+  };
+
+  const submitMuster = async () => {
+    const ids = Object.keys(musterSelected).filter((id) => musterSelected[id]);
+    if (ids.length === 0) {
+      setError("Tick at least one worker who turned up.");
+      return;
+    }
+    const rate = Number(musterRate);
+    if (musterRate === "" || !Number.isFinite(rate) || rate < 0) {
+      setError("Enter the agreed wage for the day (a number of ₹, 0 or more).");
+      return;
+    }
+    setMusterBusy(true);
+    setError("");
+    setMusterResult(null);
+    try {
+      const { data } = await employerApi.post("/records/muster-roll/confirm", {
+        work_date: musterDate,
+        workers: ids.map((id) => ({
+          worker_id: id,
+          wage_basis: musterBasis,
+          agreed_wage: rate,
+        })),
+      });
+      const skipped = Array.isArray(data?.results)
+        ? data.results.filter((r: { status: string }) => r.status !== "recorded")
+        : [];
+      setMusterResult(
+        `Recorded ${data?.recorded ?? 0} of ${ids.length} worker` +
+          `${ids.length === 1 ? "" : "s"} for ${data?.work_date ?? musterDate}.` +
+          (skipped.length
+            ? ` ${skipped.length} skipped: ` +
+              Array.from(
+                new Set(skipped.map((r: { reason?: string }) => r.reason || "unknown")),
+              ).join(", ") +
+              "."
+            : "") +
+          " Each day is your declaration, written into the worker's wage diary — not a government-verified wage.",
+      );
+      setMusterSelected({});
+    } catch (err) {
+      setError(apiErrorDetail(err) || "Could not record the attendance sheet.");
+    } finally {
+      setMusterBusy(false);
     }
   };
 
@@ -193,8 +325,8 @@ export default function EmployerDashboardPage() {
     try {
       await employerApi.patch(`/jobs/${job.id}/status`, { status });
       void loadMyJobs();
-    } catch (err: any) {
-      setError(err?.response?.data?.detail || "Could not update the listing.");
+    } catch (err) {
+      setError(apiErrorDetail(err) || "Could not update the listing.");
     }
   };
 
@@ -218,15 +350,15 @@ export default function EmployerDashboardPage() {
       setNote(`Rated ${ratingWorker.full_name}: ${stars}★`);
       setRatingWorker(null);
       void load();
-    } catch (err: any) {
-      setError(err?.response?.data?.detail || "Could not save the rating.");
+    } catch (err) {
+      setError(apiErrorDetail(err) || "Could not save the rating.");
     } finally {
       setRatingBusy(false);
     }
   };
 
   const logout = () => {
-    clearEmployerToken();
+    void signOut();
     localStorage.removeItem("employer_user");
     navigate("/employer/login", { replace: true });
   };
@@ -259,9 +391,13 @@ export default function EmployerDashboardPage() {
               <Users className="h-5 w-5 text-white" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">Employer Portal</h1>
+              <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                Employer Portal
+              </h1>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                {profile?.business_name || profile?.full_name || "Hire trusted, government-approved workers"}
+                {profile?.business_name ||
+                  profile?.full_name ||
+                  "Hire trusted, government-approved workers"}
               </p>
             </div>
           </div>
@@ -299,9 +435,10 @@ export default function EmployerDashboardPage() {
                 </p>
                 <p className="text-sm text-amber-700 dark:text-amber-400">
                   Your account is queued with the State/District Labour Office
-                  {profile.current_district ? ` (${profile.current_district})` : ""}. Until it is accepted you can
-                  browse the worker directory, but <b>posting a job listing</b> and <b>rating workers</b> stay locked —
-                  the same rule workers face before they can apply anywhere.
+                  {profile.current_district ? ` (${profile.current_district})` : ""}. Until it is
+                  accepted you can browse the worker directory, but <b>posting a job listing</b> and{" "}
+                  <b>rating workers</b> stay locked — the same rule workers face before they can
+                  apply anywhere.
                 </p>
               </div>
             </div>
@@ -314,14 +451,18 @@ export default function EmployerDashboardPage() {
             <div>
               <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Find workers</h2>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                Browse government-accepted workers in your area and hire directly.
+                Browse government-accepted workers in your area, see their number and call them.
               </p>
             </div>
-            <Badge tone="success">Government-verified directory</Badge>
+            <Badge tone="success">Contact numbers for signed-in employers</Badge>
           </div>
 
           <StatGrid>
-            <StatCard label="Workers found" value={stats.workersFound} icon={<Users className="h-5 w-5" />} />
+            <StatCard
+              label="Workers found"
+              value={stats.workersFound}
+              icon={<Users className="h-5 w-5" />}
+            />
             <StatCard
               label="Total ratings"
               value={stats.totalRatings}
@@ -369,7 +510,10 @@ export default function EmployerDashboardPage() {
                   accepted ? "bg-brand-100 dark:bg-brand-900/30" : "bg-gray-100 dark:bg-gray-800"
                 }`}
               >
-                <Briefcase className={`h-4.5 w-4.5 ${accepted ? "text-brand-600 dark:text-brand-400" : "text-gray-400"}`} aria-hidden="true" />
+                <Briefcase
+                  className={`h-4.5 w-4.5 ${accepted ? "text-brand-600 dark:text-brand-400" : "text-gray-400"}`}
+                  aria-hidden="true"
+                />
               </div>
               <div>
                 <h3 className="font-bold text-gray-900 dark:text-gray-100">Post a job listing</h3>
@@ -385,7 +529,8 @@ export default function EmployerDashboardPage() {
               disabled={!accepted}
               title={accepted ? undefined : "Pending labour-office review"}
             >
-              <Plus className="h-4 w-4" aria-hidden="true" /> {showPostForm ? "Hide form" : "New listing"}
+              <Plus className="h-4 w-4" aria-hidden="true" />{" "}
+              {showPostForm ? "Hide form" : "New listing"}
             </Button>
           </div>
 
@@ -507,7 +652,8 @@ export default function EmployerDashboardPage() {
               </div>
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs text-gray-400">
-                  ShramSetu never certifies a listing. Workers see your account is gov-accepted, not that this post was vetted.
+                  ShramSetu never certifies a listing. Workers see your account is gov-accepted, not
+                  that this post was vetted.
                 </p>
                 <Button type="submit" loading={postBusy}>
                   Post listing
@@ -516,6 +662,119 @@ export default function EmployerDashboardPage() {
             </form>
           )}
         </Card>
+
+        {/* Record attendance — one day, many workers */}
+        {(workers?.length ?? 0) > 0 && (
+          <Card className="p-5">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center">
+                <ClipboardList
+                  className="h-4.5 w-4.5 text-brand-600 dark:text-brand-400"
+                  aria-hidden="true"
+                />
+              </div>
+              <div>
+                <h3 className="font-bold text-gray-900 dark:text-gray-100">
+                  Record attendance
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  One day, many workers. Each ticked worker gets that day in their wage diary.
+                  A day already recorded is never overwritten.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="text-xs text-gray-500 dark:text-gray-400">
+                Work date
+                <input
+                  type="date"
+                  max={new Date().toISOString().slice(0, 10)}
+                  value={musterDate}
+                  onChange={(e) => setMusterDate(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-brand-500 outline-none"
+                />
+              </label>
+              <label className="text-xs text-gray-500 dark:text-gray-400">
+                Wage basis
+                <select
+                  value={musterBasis}
+                  onChange={(e) => setMusterBasis(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-brand-500 outline-none"
+                >
+                  {WAGE_BASES.map((b) => (
+                    <option key={b} value={b}>
+                      per {b}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs text-gray-500 dark:text-gray-400">
+                Agreed wage (₹)
+                <input
+                  type="number"
+                  min={0}
+                  value={musterRate}
+                  onChange={(e) => setMusterRate(e.target.value)}
+                  placeholder="e.g. 500"
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-brand-500 outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {Object.values(musterSelected).filter(Boolean).length} of {workers?.length ?? 0}{" "}
+                workers ticked
+              </p>
+              <button
+                type="button"
+                className="text-xs font-medium text-brand-700 dark:text-brand-400 hover:underline"
+                onClick={() => {
+                  const all: Record<string, boolean> = {};
+                  for (const w of workers ?? []) all[w.id] = true;
+                  setMusterSelected(all);
+                }}
+              >
+                Select all
+              </button>
+            </div>
+            <div className="mt-2 max-h-56 overflow-y-auto space-y-1">
+              {(workers ?? []).map((w) => (
+                <label
+                  key={w.id}
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(musterSelected[w.id])}
+                    onChange={(e) =>
+                      setMusterSelected((s) => ({ ...s, [w.id]: e.target.checked }))
+                    }
+                    className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                  />
+                  <span className="text-sm text-gray-900 dark:text-gray-100">{w.full_name}</span>
+                  <span className="text-xs text-gray-400">{w.worker_code}</span>
+                </label>
+              ))}
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-gray-400 max-w-lg">
+                You are declaring the wage. ShramSetu records it; the labour office does not
+                verify it here.
+              </p>
+              <Button onClick={() => void submitMuster()} loading={musterBusy}>
+                Confirm attendance
+              </Button>
+            </div>
+            {musterResult && (
+              <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400">
+                {musterResult}
+              </p>
+            )}
+          </Card>
+        )}
 
         {/* My listings */}
         {myJobs !== null && myJobs.length > 0 && (
@@ -530,7 +789,9 @@ export default function EmployerDashboardPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="font-semibold text-gray-900 dark:text-gray-100">{job.title}</h4>
+                      <h4 className="font-semibold text-gray-900 dark:text-gray-100">
+                        {job.title}
+                      </h4>
                       <span
                         className={`text-xs font-semibold rounded-full px-2 py-0.5 border ${
                           job.status === "open"
@@ -542,15 +803,23 @@ export default function EmployerDashboardPage() {
                       </span>
                     </div>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      {job.occupation.replace(/_/g, " ")} • {job.district ? `${job.district}, ` : ""}
+                      {job.occupation.replace(/_/g, " ")} •{" "}
+                      {job.district ? `${job.district}, ` : ""}
                       {job.state} • {job.openings} opening{job.openings === 1 ? "" : "s"}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge tone={job.applications_count > 0 ? "brand" : "neutral"}>
-                      {job.applications_count} applied{job.shortlisted_count ? ` · ${job.shortlisted_count} read` : ""}
+                      {job.applications_count} applied
+                      {job.shortlisted_count ? ` · ${job.shortlisted_count} read` : ""}
                     </Badge>
-                    <Button variant="ghost" size="sm" onClick={() => void setJobStatus(job, job.status === "open" ? "closed" : "open")}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        void setJobStatus(job, job.status === "open" ? "closed" : "open")
+                      }
+                    >
                       {job.status === "open" ? "Close" : "Reopen"}
                     </Button>
                   </div>
@@ -560,14 +829,112 @@ export default function EmployerDashboardPage() {
           </section>
         )}
 
+        {/* Wage-slip requests */}
+        {slipRequests && slipRequests.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <ClipboardList className="h-4.5 w-4.5 text-gray-500" aria-hidden="true" />
+              <h3 className="font-bold text-gray-900 dark:text-gray-100">Wage-slip requests</h3>
+              <span className="text-xs text-gray-400">{slipRequests.length}</span>
+            </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              A worker asked for their Form V slip. Issuing it uses the payment already
+              recorded; if you cannot issue one, decline with a reason they can read.
+            </p>
+            {slipRequests.map((request) =>
+              request.engagement ? (
+                <Card key={request.id} className="p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-gray-900 dark:text-gray-100">
+                        {request.engagement.worker_name}
+                        {request.engagement.worker_code
+                          ? ` · ${request.engagement.worker_code}`
+                          : ""}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {new Date(request.engagement.work_date).toLocaleDateString()} · ₹
+                        {Number(request.engagement.expected_amount).toLocaleString("en-IN")}
+                      </p>
+                      {request.note && (
+                        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+                          “{request.note}”
+                        </p>
+                      )}
+                    </div>
+                    <Badge tone={request.status === "pending" ? "warning" : "neutral"}>
+                      {request.status}
+                    </Badge>
+                  </div>
+                  {request.status === "pending" && (
+                    <div className="mt-3">
+                      {decliningRequest === request.id ? (
+                        <div className="space-y-2">
+                          <input
+                            className="input-field"
+                            value={declineReason}
+                            onChange={(e) => setDeclineReason(e.target.value)}
+                            placeholder="Why can you not issue it? (required)"
+                            maxLength={300}
+                          />
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              onClick={() => void declineSlip(request)}
+                              loading={slipBusy === request.id}
+                            >
+                              Send decline
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setDecliningRequest(null);
+                                setDeclineReason("");
+                              }}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => void issueSlip(request)}
+                            loading={slipBusy === request.id}
+                          >
+                            Issue wage slip
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setDecliningRequest(request.id)}
+                          >
+                            Decline
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </Card>
+              ) : null,
+            )}
+          </section>
+        )}
+
         {/* Search filters */}
         <Card className="p-5">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex-1 min-w-[200px]">
-              <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="worker-search"
+                className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1"
+              >
                 Worker name
               </label>
               <input
+                id="worker-search"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition"
                 placeholder="Search by name…"
                 value={search}
@@ -575,10 +942,14 @@ export default function EmployerDashboardPage() {
               />
             </div>
             <div className="flex-1 min-w-[200px]">
-              <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="worker-place"
+                className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1"
+              >
                 Place / district
               </label>
               <input
+                id="worker-place"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition"
                 placeholder="District or town…"
                 value={place}
@@ -586,22 +957,35 @@ export default function EmployerDashboardPage() {
               />
             </div>
             <div className="flex-1 min-w-[200px]">
-              <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="worker-trade"
+                className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1"
+              >
                 Trade / occupation
               </label>
-              <input
+              <select
+                id="worker-trade"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition"
-                placeholder="e.g. carpenter, electrician…"
                 value={occupation}
                 onChange={(e) => setOccupation(e.target.value)}
-              />
+                aria-label="Filter by trade"
+              >
+                <option value="">Any trade</option>
+                {occupations.map((o) => (
+                  <option key={o} value={o}>
+                    {o.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
             </div>
             <Button onClick={() => void load()} className="px-5 py-2.5">
               <Search className="h-4 w-4" aria-hidden="true" /> Search
             </Button>
           </div>
           <p className="text-xs text-gray-400 mt-3">
-            Only government-accepted workers appear. Phone numbers and addresses are never shown here — approach workers directly through the directory.
+            Only government-accepted workers appear. Their mobile number is shown to your signed-in
+            account so you can call about work — use it for nothing else. Street addresses and
+            documents are never shown.
           </p>
         </Card>
 
@@ -623,12 +1007,15 @@ export default function EmployerDashboardPage() {
                 : "There are no government-accepted workers in the directory yet."
             }
             action={
-              <Button variant="ghost" onClick={() => {
-                setSearch("");
-                setPlace("");
-                setOccupation("");
-                void load();
-              }}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setSearch("");
+                  setPlace("");
+                  setOccupation("");
+                  void load();
+                }}
+              >
                 Clear filters
               </Button>
             }
@@ -638,19 +1025,14 @@ export default function EmployerDashboardPage() {
             {filteredWorkers.map((w) => {
               const isRating = ratingWorker?.id === w.id;
               return (
-                <Card
-                  key={w.id}
-                  interactive
-                  className="group cursor-pointer"
-                  onClick={() => {
-                    if (!isRating) navigate(`/worker/grievances/new`);
-                  }}
-                >
+                <Card key={w.id}>
                   <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
                     <div className="flex items-center gap-3">
                       <Avatar name={w.full_name} size="md" />
                       <div>
-                        <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">{w.full_name}</h3>
+                        <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
+                          {w.full_name}
+                        </h3>
                         <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
                           {w.occupation?.replace(/_/g, " ") || "Trade not recorded"}
                           {w.years_of_experience != null ? ` • ${w.years_of_experience} yrs` : ""}
@@ -661,7 +1043,9 @@ export default function EmployerDashboardPage() {
                             Gov approved
                           </span>
                           <div className="flex items-center gap-1 text-xs">
-                            <span className="text-amber-500" aria-hidden="true">★</span>
+                            <span className="text-amber-500" aria-hidden="true">
+                              ★
+                            </span>
                             <span className="text-gray-700 dark:text-gray-300">
                               {w.rating.average?.toFixed(1) ?? "—"}
                             </span>
@@ -671,9 +1055,7 @@ export default function EmployerDashboardPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                          <Badge tone="brand">
-                            {w.worker_code}
-                          </Badge>
+                      <Badge tone="brand">{w.worker_code}</Badge>
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -703,11 +1085,40 @@ export default function EmployerDashboardPage() {
                     </div>
                   </div>
 
-                  <p className="text-xs text-gray-400 mb-3">
-                    Approach this worker directly for work. ShramSetu does not share phone numbers here — contact them through the directory or at the worksite.
-                  </p>
+                  {w.phone ? (
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-50 dark:bg-brand-900/20 border border-brand-100 dark:border-brand-800/50 px-3 py-2.5">
+                      <p className="text-sm font-semibold text-brand-800 dark:text-brand-300 flex items-center gap-2">
+                        <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <a href={`tel:+91${w.phone}`} className="hover:underline">
+                          +91 {w.phone}
+                        </a>
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <a
+                          href={`tel:+91${w.phone}`}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-3.5 py-2 transition active:scale-95"
+                        >
+                          <Phone className="h-4 w-4" aria-hidden="true" /> Call
+                        </a>
+                        <a
+                          href={`sms:+91${w.phone}`}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-gray-800 border border-brand-200 dark:border-brand-800/60 text-brand-700 dark:text-brand-300 text-sm font-medium px-3.5 py-2 transition active:scale-95"
+                        >
+                          <MessageSquare className="h-4 w-4" aria-hidden="true" /> SMS
+                        </a>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-400 mb-3">
+                      No verified number on this account yet — use a job listing to reach them.
+                    </p>
+                  )}
 
                   <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-700">
+                    <p className="text-xs text-gray-400">
+                      Contact only about work. ShramSetu does not verify that this number is still
+                      in use.
+                    </p>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -716,9 +1127,6 @@ export default function EmployerDashboardPage() {
                       title={accepted ? undefined : "Locked until labour-office acceptance"}
                     >
                       <Star className="h-4 w-4" aria-hidden="true" /> Rate worker
-                    </Button>
-                    <Button variant="secondary" size="sm" onClick={() => navigate(`/worker/grievances/new`)}>
-                      File grievance <ArrowRight className="h-3 w-3 ml-1" aria-hidden="true" />
                     </Button>
                   </div>
                 </Card>
@@ -738,18 +1146,28 @@ export default function EmployerDashboardPage() {
           <div className="flex items-center gap-3">
             <Avatar name={ratingWorker?.full_name || ""} size="sm" />
             <div>
-              <p className="font-medium text-gray-900 dark:text-gray-100">{ratingWorker?.full_name}</p>
+              <p className="font-medium text-gray-900 dark:text-gray-100">
+                {ratingWorker?.full_name}
+              </p>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                {ratingWorker?.occupation?.replace(/_/g, " ")} • {ratingWorker?.place || "Location not recorded"}
+                {ratingWorker?.occupation?.replace(/_/g, " ")} •{" "}
+                {ratingWorker?.place || "Location not recorded"}
               </p>
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <p
+              id="rating-group-label"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+            >
               Your rating
-            </label>
-            <div className="flex items-center gap-1">
+            </p>
+            <div
+              className="flex items-center gap-1"
+              role="group"
+              aria-labelledby="rating-group-label"
+            >
               {[5, 4, 3, 2, 1].map((n) => (
                 <button
                   key={n}
@@ -764,10 +1182,14 @@ export default function EmployerDashboardPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label
+              htmlFor="rating-business"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            >
               Business / site name (optional)
             </label>
             <input
+              id="rating-business"
               className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-brand-500 outline-none"
               placeholder="e.g. Ravi Constructions"
               value={employerName}
@@ -776,10 +1198,14 @@ export default function EmployerDashboardPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label
+              htmlFor="rating-comment"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            >
               Comment (optional)
             </label>
             <textarea
+              id="rating-comment"
               className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-brand-500 outline-none"
               rows={3}
               placeholder="Share your experience hiring this worker…"

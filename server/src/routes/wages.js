@@ -2,7 +2,11 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { WageEntry } from "../models/WageEntry.js";
 import { WageSlip } from "../models/WageSlip.js";
+import { WageSlipRequest } from "../models/WageSlipRequest.js";
+import { User } from "../models/User.js";
+import { buildWageEvidence, resolveEvidenceRange } from "../services/wageEvidence.js";
 import { authenticate, requireWorker, audit } from "../middleware/auth.js";
+import { isDuplicateKeyError, readIdempotencyKey, replayResponse } from "../utils/idempotency.js";
 
 const router = Router();
 
@@ -257,6 +261,53 @@ router.get("/grievance-prefill", authenticate, requireWorker, async (req, res) =
   }
 });
 
+// ── Evidence sheet: the worker's own printable claim record ──────────
+//
+// The diary already knows the dates and amounts; what a worker takes to a
+// labour office is still a story. This returns the same facts as one document:
+// unpaid days grouped by employer, each labelled employer-confirmed or
+// worker-reported, with the Form V slip number where one exists. It is the
+// worker's own record — not a filing, not a legal finding, and not a promise
+// that the money will be ordered.
+router.get("/evidence-pack", authenticate, requireWorker, async (req, res) => {
+  try {
+    const range = resolveEvidenceRange(req.query);
+    if (range.error) {
+      return res.status(422).json({ detail: range.error, code: "invalid_range" });
+    }
+
+    const [worker, rows] = await Promise.all([
+      User.findById(req.userId).select("full_name worker_id"),
+      WageEntry.find({
+        worker_id: new mongoose.Types.ObjectId(req.userId),
+        work_date: { $gte: range.from, $lt: range.toExclusive },
+      }).sort({ work_date: 1 }),
+    ]);
+
+    const entries = rows.map(entryJSON);
+    const engagementIds = entries.map((e) => e.engagement_id).filter(Boolean);
+    const [slips, slipRequests] = engagementIds.length
+      ? await Promise.all([
+          WageSlip.find({
+            worker_id: new mongoose.Types.ObjectId(req.userId),
+            status: "issued",
+            engagement_id: { $in: engagementIds },
+          }).select("slip_number engagement_id"),
+          WageSlipRequest.find({
+            worker_id: new mongoose.Types.ObjectId(req.userId),
+            engagement_id: { $in: engagementIds },
+          }).select("engagement_id status"),
+        ])
+      : [[], []];
+
+    res.json({
+      evidence_pack: buildWageEvidence({ entries, slips, slipRequests, worker, range }),
+    });
+  } catch (err) {
+    fail(res, err, "Could not build the wage evidence sheet.");
+  }
+});
+
 // ── Create or update the entry for one date (upsert day sheet) ───────
 router.post("/", authenticate, requireWorker, async (req, res) => {
   try {
@@ -279,6 +330,15 @@ router.post("/", authenticate, requireWorker, async (req, res) => {
     const status =
       payment_status ||
       (paid <= 0 ? "unpaid" : paid >= agreed ? "paid" : "partial");
+
+    // A retried submission must not hit the locks below: the first attempt may
+    // already have written a paid, employer-confirmed day, and the retry would
+    // then be refused for a change it is not actually making.
+    const requestKey = readIdempotencyKey(req);
+    if (requestKey) {
+      const previous = await WageEntry.findOne({ worker_id: req.userId, client_request_id: requestKey });
+      if (previous) return replayResponse(res, entryJSON(previous));
+    }
 
     // Lock paid days: an entry already recorded as fully paid can no longer
     // be edited (wage fix: salary already settled). Unpaid/partial stay open.
@@ -315,6 +375,7 @@ router.post("/", authenticate, requireWorker, async (req, res) => {
         agreed_amount: agreed,
         paid_amount: paid,
         payment_status: status,
+        client_request_id: requestKey ?? undefined,
       },
       { new: true, upsert: true, setDefaultsOnInsert: true }
     );
@@ -330,6 +391,11 @@ router.post("/", authenticate, requireWorker, async (req, res) => {
     });
     res.status(201).json(entryJSON(entry));
   } catch (err) {
+    if (isDuplicateKeyError(err)) {
+      const key = readIdempotencyKey(req);
+      const previous = key && (await WageEntry.findOne({ worker_id: req.userId, client_request_id: key }));
+      if (previous) return replayResponse(res, entryJSON(previous));
+    }
     fail(res, err, "Could not save the wage entry.");
   }
 });

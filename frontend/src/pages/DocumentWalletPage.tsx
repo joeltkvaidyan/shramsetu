@@ -1,18 +1,36 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import { Screen } from "../components/Screen";
 import { BottomNav } from "../components/BottomNav";
 import { api, apiErrorMessage } from "../api/client";
-import { Button, Card, ConfirmDialog, Modal, SkeletonList, Badge, EmptyState } from "../components/ui";
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  Modal,
+  SkeletonList,
+  Badge,
+  EmptyState,
+} from "../components/ui";
 import { InputField } from "../components/InputField";
-import { cacheDocument, getCachedDocument, getCachedDocumentIds, removeCachedDocument, clearAllCachedDocuments } from "../services/documentCache";
+import {
+  cacheDocument,
+  getCachedDocument,
+  getCachedDocumentIds,
+  removeCachedDocument,
+  clearAllCachedDocuments,
+} from "../services/documentCache";
 import {
   isPinSet,
   setPin,
   verifyPin,
   lockWallet,
   getLockoutRemaining,
+  getWalletToken,
+  onWalletLock,
+  touchWallet,
 } from "../services/documentSecurity";
 import {
   FileText,
@@ -40,6 +58,8 @@ export default function DocumentWalletPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pinInputRef = useRef<HTMLInputElement>(null);
+  const renameInputRef = useRef<HTMLInputElement>(null);
 
   // Security state
   const [pinSet, setPinSet] = useState(false);
@@ -62,6 +82,25 @@ export default function DocumentWalletPage() {
   const [deleteDoc, setDeleteDoc] = useState<DocumentItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Filters. The backend stores a display name, not a document type, so the
+  // category is inferred from the name the worker chose. The second filter is
+  // the real offline-copy state, not an invented verification status.
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [availabilityFilter, setAvailabilityFilter] = useState<string>("all");
+
+  const updateCachedIds = useCallback(async () => {
+    try {
+      const ids = await cacheIds();
+      setCachedIds(new Set(ids));
+    } catch {
+      /* offline cache unavailable */
+    }
+  }, []);
+
+  const updateLockoutTimer = useCallback(() => {
+    setLockoutRemaining(getLockoutRemaining());
+  }, []);
+
   useEffect(() => {
     (async () => {
       try {
@@ -69,7 +108,7 @@ export default function DocumentWalletPage() {
         setPinSet(pinExists);
         setWalletLocked(true);
         lockWallet();
-        updateCachedIds();
+        void updateCachedIds();
         updateLockoutTimer();
       } catch (err) {
         console.error("Failed to check PIN status:", err);
@@ -79,29 +118,53 @@ export default function DocumentWalletPage() {
         setInitializing(false);
       }
     })();
+  }, [updateCachedIds, updateLockoutTimer]);
+
+  // The wallet closes itself: 2 minutes idle, or when the 10-minute server
+  // token expires. Without this the UI would keep showing documents the API
+  // has already stopped serving.
+  useEffect(() => {
+    return onWalletLock(() => {
+      setWalletLocked(true);
+      setPinInput("");
+    });
   }, []);
 
-  const updateLockoutTimer = () => {
-    const remaining = getLockoutRemaining();
-    setLockoutRemaining(remaining);
-    if (remaining > 0) {
-      const timer = setInterval(() => {
-        const r = getLockoutRemaining();
-        setLockoutRemaining(r);
-        if (r <= 0) clearInterval(timer);
-      }, 1000);
-      return () => clearInterval(timer);
-    }
-  };
+  // Any interaction keeps the idle timer from firing mid-read.
+  useEffect(() => {
+    if (walletLocked) return;
+    const activity = () => touchWallet();
+    window.addEventListener("pointerdown", activity);
+    window.addEventListener("keydown", activity);
+    return () => {
+      window.removeEventListener("pointerdown", activity);
+      window.removeEventListener("keydown", activity);
+    };
+  }, [walletLocked]);
 
-  const updateCachedIds = async () => {
-    try {
-      const ids = await cacheIds();
-      setCachedIds(new Set(ids));
-    } catch {
-      /* offline cache unavailable */
-    }
-  };
+  // One ticking interval while a lockout is running, torn down on unlock or
+  // unmount. Previously updateLockoutTimer() returned its cleanup into an
+  // effect that ignored it, so the interval outlived the lockout.
+  useEffect(() => {
+    if (lockoutRemaining <= 0) return;
+    const timer = setInterval(() => {
+      const remaining = getLockoutRemaining();
+      setLockoutRemaining(remaining);
+      if (remaining <= 0) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [lockoutRemaining]);
+
+  // Explicit focus instead of autoFocus: the PIN pad should be ready to type
+  // into the moment the wallet opens, and the rename field when its dialog
+  // opens, but nothing else on the page should steal focus.
+  useEffect(() => {
+    if (!initializing && walletLocked) pinInputRef.current?.focus();
+  }, [initializing, walletLocked]);
+
+  useEffect(() => {
+    if (renameDoc) renameInputRef.current?.focus();
+  }, [renameDoc]);
 
   // ── PIN handlers ───────────────────────────────────────────────────
   const handleSetPin = async () => {
@@ -119,8 +182,8 @@ export default function DocumentWalletPage() {
       setNewPin("");
       setConfirmPin("");
       toast.success(t("documents.pinSetSuccess", "PIN created"));
-    } catch (err: any) {
-      setPinError(err.message);
+    } catch (err) {
+      setPinError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -138,8 +201,8 @@ export default function DocumentWalletPage() {
         setPinError("Incorrect PIN. Try again.");
         setPinInput("");
       }
-    } catch (err: any) {
-      setPinError(err.message);
+    } catch (err) {
+      setPinError(err instanceof Error ? err.message : String(err));
       setPinInput("");
       updateLockoutTimer();
     }
@@ -152,7 +215,7 @@ export default function DocumentWalletPage() {
   };
 
   // ── Document handlers ──────────────────────────────────────────────
-  const loadDocuments = async () => {
+  const loadDocuments = useCallback(async () => {
     setLoading(true);
     setLoadError(false);
     try {
@@ -163,12 +226,13 @@ export default function DocumentWalletPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    if (!walletLocked) loadDocuments();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [walletLocked]);
+    if (walletLocked) return;
+    void loadDocuments();
+    void updateCachedIds();
+  }, [walletLocked, loadDocuments, updateCachedIds]);
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -187,7 +251,7 @@ export default function DocumentWalletPage() {
       });
       toast.success(t("documents.uploadSuccess", "Document uploaded"));
       await loadDocuments();
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, t("common.error")));
     } finally {
       setUploading(false);
@@ -198,7 +262,10 @@ export default function DocumentWalletPage() {
 
   const handleDownload = async (doc: DocumentItem) => {
     try {
-      const res = await api.get(`/documents/${doc.id}/download`, { responseType: "blob" });
+      const res = await api.get(`/documents/${doc.id}/download`, {
+        responseType: "blob",
+        headers: { "X-Wallet-Token": getWalletToken() ?? "" },
+      });
       const url = URL.createObjectURL(res.data);
       const a = document.createElement("a");
       a.href = url;
@@ -220,7 +287,7 @@ export default function DocumentWalletPage() {
       toast.success(t("documents.renameSuccess", "Renamed"));
       setRenameDoc(null);
       await loadDocuments();
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, t("common.error")));
     }
   };
@@ -235,7 +302,7 @@ export default function DocumentWalletPage() {
       setDeleteDoc(null);
       await loadDocuments();
       await updateCachedIds();
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, t("common.error")));
     } finally {
       setDeleting(false);
@@ -245,7 +312,11 @@ export default function DocumentWalletPage() {
   const handleCacheForOffline = async (doc: DocumentItem) => {
     setCaching(doc.id);
     try {
-      const res = await api.get(`/documents/${doc.id}/download`, { responseType: "blob" });
+      const res = await api.get(`/documents/${doc.id}/download`, {
+        responseType: "blob",
+        // The API refuses downloads while the wallet is locked.
+        headers: { "X-Wallet-Token": getWalletToken() ?? "" },
+      });
       await cacheDocument(doc.id, doc.display_name, doc.content_type, doc.size_bytes, res.data);
       await updateCachedIds();
       toast.success(t("documents.cachedOffline", "Available offline"));
@@ -264,7 +335,13 @@ export default function DocumentWalletPage() {
 
   const handleViewCached = async (doc: DocumentItem) => {
     const cached = await getCachedDocument(doc.id);
-    if (!cached) return;
+    if (!cached) {
+      // Either the wallet locked since caching, or the record failed its
+      // integrity check — either way the bytes cannot be opened, so say so
+      // rather than doing nothing.
+      toast.error(t("common.error"));
+      return;
+    }
     const url = URL.createObjectURL(cached.blob);
     window.open(url, "_blank");
   };
@@ -344,9 +421,15 @@ export default function DocumentWalletPage() {
         <Screen title="🔒 Document Wallet">
           <div className="space-y-4 mt-8 text-center">
             <div className="mx-auto w-20 h-20 rounded-3xl bg-brand-50 dark:bg-brand-900/30 flex items-center justify-center mb-2 animate-rise">
-              <ShieldCheck className="h-10 w-10 text-brand-500" strokeWidth={1.5} aria-hidden="true" />
+              <ShieldCheck
+                className="h-10 w-10 text-brand-500"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
             </div>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Set Up Document Security</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              Set Up Document Security
+            </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400">
               Create a PIN to protect and access your documents
             </p>
@@ -355,7 +438,12 @@ export default function DocumentWalletPage() {
                 You must set a PIN before accessing documents for the first time.
               </p>
             </div>
-            <Button size="lg" className="w-full max-w-xs mx-auto" onClick={() => setShowPinSetup(true)} icon={<Lock className="h-5 w-5" />}>
+            <Button
+              size="lg"
+              className="w-full max-w-xs mx-auto"
+              onClick={() => setShowPinSetup(true)}
+              icon={<Lock className="h-5 w-5" />}
+            >
               Create PIN
             </Button>
             <button
@@ -375,8 +463,12 @@ export default function DocumentWalletPage() {
           <div className="mx-auto w-20 h-20 rounded-3xl bg-brand-50 dark:bg-brand-900/30 flex items-center justify-center mb-2 animate-rise">
             <Lock className="h-10 w-10 text-brand-500" strokeWidth={1.5} aria-hidden="true" />
           </div>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Enter PIN to Access Documents</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Your documents are protected with a PIN</p>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            Enter PIN to Access Documents
+          </h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Your documents are protected with a PIN
+          </p>
           <div className="max-w-xs mx-auto">
             <input
               type="text"
@@ -386,6 +478,7 @@ export default function DocumentWalletPage() {
               maxLength={8}
               className="input-field text-center text-2xl tracking-[0.5em]"
               placeholder="••••"
+              ref={pinInputRef}
               value={pinInput}
               onChange={(e) => {
                 setPinInput(e.target.value.replace(/\D/g, ""));
@@ -394,11 +487,12 @@ export default function DocumentWalletPage() {
               onKeyDown={(e) => {
                 if (e.key === "Enter" && pinInput.length >= 4) handleVerifyPin();
               }}
-              autoFocus
             />
           </div>
           {pinError && (
-            <p className="text-red-600 text-sm bg-red-50 dark:bg-red-900/20 rounded-lg p-2 mx-4">⚠️ {pinError}</p>
+            <p className="text-red-600 text-sm bg-red-50 dark:bg-red-900/20 rounded-lg p-2 mx-4">
+              ⚠️ {pinError}
+            </p>
           )}
           {lockoutRemaining > 0 && (
             <p className="text-amber-600 text-sm">
@@ -486,13 +580,63 @@ export default function DocumentWalletPage() {
         </div>
 
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+          <h2 className="text-sm font-semibold text-ink-muted uppercase tracking-wide">
             {t("documents.myDocuments")}
           </h2>
           <Badge tone="brand" dot>
             {t("documents.pinProtected", "PIN-protected")}
           </Badge>
         </div>
+
+        {!loading && !loadError && documents.length > 0 && (
+          <div className="mb-4 space-y-2">
+            <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Document category">
+              {[
+                { key: "all", label: "All" },
+                { key: "aadhaar", label: "Aadhaar" },
+                { key: "job_card", label: "Job Card" },
+                { key: "bank", label: "Bank Passbook" },
+                { key: "health", label: "Health Card" },
+                { key: "other", label: "Other" },
+              ].map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() => setCategoryFilter(c.key)}
+                  aria-pressed={categoryFilter === c.key}
+                  className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                    categoryFilter === c.key
+                      ? "border-brand-600 bg-brand-600 text-white"
+                      : "border-line bg-surface-raised text-ink-secondary hover:border-brand-300"
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2" role="group" aria-label="Document availability">
+              {[
+                { key: "all", label: "All documents" },
+                { key: "offline", label: "Saved offline" },
+                { key: "online", label: "Online only" },
+              ].map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setAvailabilityFilter(f.key)}
+                  aria-pressed={availabilityFilter === f.key}
+                  className={`flex-1 min-h-tap rounded-xl border px-3 text-xs font-semibold transition ${
+                    availabilityFilter === f.key
+                      ? "border-brand-600 bg-brand-50 text-brand-700"
+                      : "border-line bg-surface-raised text-ink-secondary"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <SkeletonList rows={3} />
@@ -511,35 +655,72 @@ export default function DocumentWalletPage() {
           <EmptyState
             icon={FileText}
             title={t("documents.noDocuments")}
-            description={t("documents.noDocumentsHint", "Upload your ID cards, certificates and job documents to keep them safe and always available.")}
+            description={t(
+              "documents.noDocumentsHint",
+              "Upload your ID cards, certificates and job documents to keep them safe and always available.",
+            )}
             action={
-              <Button onClick={() => fileInputRef.current?.click()} icon={<UploadCloud className="h-4 w-4" />}>
+              <Button
+                onClick={() => fileInputRef.current?.click()}
+                icon={<UploadCloud className="h-4 w-4" />}
+              >
                 {t("documents.upload")}
               </Button>
             }
           />
-        ) : (
-          <div className="space-y-3 pb-10">
-            {documents.map((doc) => (
-              <DocumentCard
-                key={doc.id}
-                doc={doc}
-                isCached={cachedIds.has(doc.id)}
-                isCaching={caching === doc.id}
-                onDownload={handleDownload}
-                onCache={handleCacheForOffline}
-                onRemoveCache={handleRemoveFromCache}
-                onViewCached={handleViewCached}
-                onRename={(d) => {
-                  setRenameDoc(d);
-                  setRenameValue(d.display_name);
-                }}
-                onDelete={setDeleteDoc}
-                t={t}
+        ) : (() => {
+          const filtered = documents.filter((doc) => {
+            if (categoryFilter !== "all" && docCategory(doc.display_name) !== categoryFilter) {
+              return false;
+            }
+            if (availabilityFilter === "offline" && !cachedIds.has(doc.id)) return false;
+            if (availabilityFilter === "online" && cachedIds.has(doc.id)) return false;
+            return true;
+          });
+          if (filtered.length === 0) {
+            return (
+              <EmptyState
+                icon={FileText}
+                title={t("documents.noDocuments")}
+                description="No documents match these filters. Try another category."
+                action={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setCategoryFilter("all");
+                      setAvailabilityFilter("all");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                }
               />
-            ))}
-          </div>
-        )}
+            );
+          }
+          return (
+            <div className="grid gap-3 pb-10 sm:grid-cols-2">
+              {filtered.map((doc) => (
+                <DocumentCard
+                  key={doc.id}
+                  doc={doc}
+                  isCached={cachedIds.has(doc.id)}
+                  isCaching={caching === doc.id}
+                  onDownload={handleDownload}
+                  onCache={handleCacheForOffline}
+                  onRemoveCache={handleRemoveFromCache}
+                  onViewCached={handleViewCached}
+                  onRename={(d) => {
+                    setRenameDoc(d);
+                    setRenameValue(d.display_name);
+                  }}
+                  onDelete={setDeleteDoc}
+                  t={t}
+                />
+              ))}
+            </div>
+          );
+        })()}
       </Screen>
 
       {/* Rename dialog */}
@@ -559,11 +740,11 @@ export default function DocumentWalletPage() {
         }
       >
         <input
+          ref={renameInputRef}
           className="input-field"
           value={renameValue}
           onChange={(e) => setRenameValue(e.target.value)}
           maxLength={200}
-          autoFocus
           aria-label={t("documents.renameTitle", "Rename document")}
         />
       </Modal>
@@ -608,7 +789,7 @@ function DocumentCard({
   onViewCached: (doc: DocumentItem) => void;
   onRename: (doc: DocumentItem) => void;
   onDelete: (doc: DocumentItem) => void;
-  t: any;
+  t: TFunction;
 }) {
   const isPdf = doc.content_type.includes("pdf");
   const isImage = doc.content_type.startsWith("image/");
@@ -629,7 +810,9 @@ function DocumentCard({
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{doc.display_name}</p>
+          <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">
+            {doc.display_name}
+          </p>
           <div className="flex items-center gap-2 text-xs text-gray-400 mt-0.5">
             <span>{(doc.size_bytes / 1024).toFixed(0)} KB</span>
             <span>•</span>
@@ -675,7 +858,11 @@ function DocumentCard({
             title={t("documents.makeOffline", "Save for offline")}
             className="text-xs py-2 px-3 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-semibold disabled:opacity-50"
           >
-            {isCaching ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />}
+            {isCaching ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
           </button>
         )}
 
@@ -696,6 +883,16 @@ function DocumentCard({
       </div>
     </Card>
   );
+}
+
+/** Group a document by the words in its chosen name (no server-side type exists). */
+function docCategory(name: string): string {
+  const n = name.toLowerCase();
+  if (/aadhaar|aadhar|uidai/.test(n)) return "aadhaar";
+  if (/job\s*card|mgnrega|nrega/.test(n)) return "job_card";
+  if (/bank|passbook|account|ifsc/.test(n)) return "bank";
+  if (/health|ayushman|insurance|medical/.test(n)) return "health";
+  return "other";
 }
 
 // ── Offline cache helper ──────────────────────────────────────────────

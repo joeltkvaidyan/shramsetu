@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Screen } from "../components/Screen";
-import { FileText, Image as ImageIcon, Loader2, SendHorizontal } from "lucide-react";
+import { Clock, FileText, Image as ImageIcon, Loader2, SendHorizontal, Volume2 } from "lucide-react";
+import { Button } from "../components/ui/Button";
+import { speak, speechSupported } from "../services/speak";
 import { GrievanceStatusBadge } from "../components/GrievanceStatusBadge";
-import { api } from "../api/client";
+import { api, apiErrorDetail } from "../api/client";
 import type { GrievanceDetail } from "../types";
 
 export default function GrievanceDetailPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -24,8 +26,14 @@ export default function GrievanceDetailPage() {
   const [feedbackRating, setFeedbackRating] = useState(0);
   const [feedbackText, setFeedbackText] = useState("");
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  // The worker's half of the outcome: confirm the office's closure, or send
+  // the complaint back with what is still wrong.
+  const [resolutionBusy, setResolutionBusy] = useState<null | "confirm" | "reopen">(null);
+  const [showReopen, setShowReopen] = useState(false);
+  const [reopenNote, setReopenNote] = useState("");
+  const [resolutionError, setResolutionError] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setLoadError(false);
     try {
@@ -36,12 +44,11 @@ export default function GrievanceDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+    void load();
+  }, [load]);
 
   const handleAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -92,6 +99,24 @@ export default function GrievanceDetailPage() {
     }
   };
 
+  const submitResolution = async (confirmed: boolean) => {
+    setResolutionError(null);
+    setResolutionBusy(confirmed ? "confirm" : "reopen");
+    try {
+      await api.post(`/grievances/${id}/resolution`, {
+        confirmed,
+        ...(confirmed ? {} : { note: reopenNote.trim() || undefined }),
+      });
+      setShowReopen(false);
+      setReopenNote("");
+      await load();
+    } catch (err) {
+      setResolutionError(apiErrorDetail(err) || t("common.error"));
+    } finally {
+      setResolutionBusy(null);
+    }
+  };
+
   const handleSubmitFeedback = async () => {
     if (feedbackRating === 0) return;
     setSubmittingFeedback(true);
@@ -102,8 +127,8 @@ export default function GrievanceDetailPage() {
       });
       setShowFeedback(false);
       await load();
-    } catch (err: any) {
-      alert(err?.response?.data?.detail || t("common.error"));
+    } catch (err) {
+      alert(apiErrorDetail(err) || t("common.error"));
     } finally {
       setSubmittingFeedback(false);
     }
@@ -126,7 +151,10 @@ export default function GrievanceDetailPage() {
       <Screen onBack={true}>
         <div className="flex flex-col items-center gap-2 py-10 text-center">
           <p className="text-sm text-gray-500">{t("common.error")}</p>
-          <button onClick={load} className="text-sm font-semibold text-brand-600 dark:text-brand-400 underline">
+          <button
+            onClick={load}
+            className="text-sm font-semibold text-brand-600 dark:text-brand-400 underline"
+          >
             {t("common.retry")}
           </button>
         </div>
@@ -140,7 +168,9 @@ export default function GrievanceDetailPage() {
     <Screen title={grievance.complaint_number} onBack={() => navigate("/worker/grievances")}>
       <div className="card mb-4">
         <div className="flex items-start justify-between gap-2 mb-2">
-          <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">{grievance.subject}</h1>
+          <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+            {grievance.subject}
+          </h1>
           <GrievanceStatusBadge status={grievance.status} />
         </div>
         <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">{grievance.description}</p>
@@ -151,7 +181,8 @@ export default function GrievanceDetailPage() {
           </p>
           {grievance.employer_name && (
             <p>
-              <span className="font-semibold">{t("grievance.employerName")}:</span> {grievance.employer_name}
+              <span className="font-semibold">{t("grievance.employerName")}:</span>{" "}
+              {grievance.employer_name}
             </p>
           )}
           {grievance.incident_location && (
@@ -169,10 +200,149 @@ export default function GrievanceDetailPage() {
         </div>
       </div>
 
+      {/* The worker's deadline clock. The office already sees the SLA; without
+          this, the person waiting is the only one who cannot tell whether the
+          deadline has passed. */}
+      {canModify && grievance.days_since_filed !== null && grievance.days_since_filed !== undefined && (
+        <div
+          className={`card mb-4 border-l-4 ${
+            grievance.sla_overdue ? "border-red-500" : "border-brand-500"
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-ink">
+                {t("grievance.clockFiled", { days: grievance.days_since_filed })}
+              </p>
+              {grievance.sla_overdue ? (
+                <p className="mt-1 text-sm text-red-700 dark:text-red-300">
+                  {t("grievance.clockOverdue", {
+                    days: Math.abs(grievance.days_to_deadline ?? 0),
+                  })}
+                </p>
+              ) : grievance.days_to_deadline !== null && grievance.days_to_deadline !== undefined ? (
+                <p className="mt-1 text-sm text-ink-secondary">
+                  {t("grievance.clockDue", { days: grievance.days_to_deadline })}
+                </p>
+              ) : null}
+              {grievance.escalated && (
+                <p className="mt-1 text-xs font-semibold text-ink-muted">
+                  {t("grievance.clockEscalated")}
+                </p>
+              )}
+              {speechSupported() && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() =>
+                    speak(
+                      `${grievance.subject}. ${t(
+                        `grievance.status.${grievance.status}`,
+                        grievance.status,
+                      )}. ${t("grievance.clockFiled", {
+                        days: grievance.days_since_filed,
+                      })}`,
+                      i18n.language || "en",
+                    )
+                  }
+                >
+                  <Volume2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  {t("grievance.readStatus")}
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Outcome check. The office marked this resolved; only the worker can say
+          whether the problem is actually gone. Confirming is final; sending it
+          back reopens the complaint at the labour office with a timeline entry,
+          so a desk closure can never pass silently as a fix. */}
+      {grievance.status === "resolved" &&
+        (grievance.resolution_confirmed_at ? (
+          <div className="card mb-4 border-l-4 border-green-500">
+            <p className="text-sm font-semibold text-green-700 dark:text-green-400">
+              ✓{" "}
+              {t("grievance.resolutionConfirmedOn", {
+                date: new Date(grievance.resolution_confirmed_at).toLocaleDateString(),
+              })}
+            </p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {t("grievance.resolutionExplainer")}
+            </p>
+          </div>
+        ) : (
+          <div className="card mb-4 border-2 border-dashed border-brand-300 dark:border-brand-800">
+            <h2 className="text-base font-bold text-gray-900 dark:text-gray-100">
+              {t("grievance.resolutionQuestion")}
+            </h2>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {t("grievance.resolutionExplainer")}
+            </p>
+            {resolutionError && (
+              <p role="alert" className="field-error mt-2">
+                {resolutionError}
+              </p>
+            )}
+            <div className="mt-3 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => submitResolution(true)}
+                disabled={resolutionBusy !== null}
+                className="min-h-tap w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-green-700 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
+              >
+                {resolutionBusy === "confirm"
+                  ? t("common.loading")
+                  : t("grievance.confirmResolved")}
+              </button>
+              {!showReopen ? (
+                <button
+                  type="button"
+                  onClick={() => setShowReopen(true)}
+                  disabled={resolutionBusy !== null}
+                  className="btn-secondary w-full !py-3"
+                >
+                  {t("grievance.notResolved")}
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  <textarea
+                    rows={3}
+                    maxLength={1000}
+                    className="input-field resize-none text-sm"
+                    placeholder={t("grievance.reopenNotePlaceholder")}
+                    value={reopenNote}
+                    onChange={(e) => setReopenNote(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => submitResolution(false)}
+                    disabled={resolutionBusy !== null}
+                    className="min-h-tap w-full rounded-xl border-2 border-red-300 px-4 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-50 active:scale-[0.98] disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                  >
+                    {resolutionBusy === "reopen"
+                      ? t("common.loading")
+                      : t("grievance.reopenSubmit")}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+
       <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2 uppercase tracking-wide">
         {t("grievance.attachments")}
       </h2>
-      <input ref={fileInputRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" className="hidden" onChange={handleAttach} />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,.webp"
+        className="hidden"
+        onChange={handleAttach}
+      />
       <div className="space-y-2 mb-4">
         {grievance.attachments.length === 0 ? (
           <p className="text-gray-400 text-sm">{t("grievance.noAttachments")}</p>
@@ -186,7 +356,11 @@ export default function GrievanceDetailPage() {
                     : "bg-brand-50 dark:bg-brand-900/30 text-brand-500"
                 }`}
               >
-                {att.content_type.includes("pdf") ? <FileText className="h-5 w-5" aria-hidden="true" /> : <ImageIcon className="h-5 w-5" aria-hidden="true" />}
+                {att.content_type.includes("pdf") ? (
+                  <FileText className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <ImageIcon className="h-5 w-5" aria-hidden="true" />
+                )}
               </span>
               <a
                 href={`${import.meta.env.VITE_API_BASE_URL || "/api/v1"}/grievances/${id}/attachments/${att.id}/download`}
@@ -256,14 +430,15 @@ export default function GrievanceDetailPage() {
           grievance.comments.map((comment) => (
             <div
               key={comment.id}
-              className={`card p-3 ${comment.author_role === 'government' ? 'border-l-4 border-green-500' : 'border-l-4 border-brand-500'}`}
+              className={`card p-3 ${comment.author_role === "government" ? "border-l-4 border-green-500" : "border-l-4 border-brand-500"}`}
             >
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-sm">
-                  {comment.author_role === 'government' ? '🏛️' : '👷'}
+                  {comment.author_role === "government" ? "🏛️" : "👷"}
                 </span>
                 <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                  {comment.author_name || (comment.author_role === 'government' ? 'Government Official' : 'Worker')}
+                  {comment.author_name ||
+                    (comment.author_role === "government" ? "Government Official" : "Worker")}
                 </span>
                 <span className="text-xs text-gray-400">
                   {new Date(comment.created_at).toLocaleString()}
@@ -284,7 +459,7 @@ export default function GrievanceDetailPage() {
             placeholder={t("grievance.addCommentPlaceholder") || "Add a comment..."}
             value={commentText}
             onChange={(e) => setCommentText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleAddComment()}
+            onKeyDown={(e) => e.key === "Enter" && handleAddComment()}
           />
           <button
             onClick={handleAddComment}
@@ -292,13 +467,17 @@ export default function GrievanceDetailPage() {
             aria-label="Send comment"
             className="w-11 h-11 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 disabled:opacity-40 transition hover:bg-brand-700 active:scale-95 shadow-md shadow-brand-600/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 self-end"
           >
-            {submittingComment ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <SendHorizontal className="h-5 w-5" aria-hidden="true" />}
+            {submittingComment ? (
+              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+            ) : (
+              <SendHorizontal className="h-5 w-5" aria-hidden="true" />
+            )}
           </button>
         </div>
       )}
 
       {/* Feedback Section - only show for resolved grievances without feedback */}
-      {grievance.status === 'resolved' && !grievance.worker_rating && !showFeedback && (
+      {grievance.status === "resolved" && !grievance.worker_rating && !showFeedback && (
         <button
           onClick={() => setShowFeedback(true)}
           className="w-full card p-4 mb-6 text-left active:scale-[0.98] transition border-2 border-dashed border-brand-300 dark:border-brand-700"
@@ -322,7 +501,7 @@ export default function GrievanceDetailPage() {
               <button
                 key={star}
                 onClick={() => setFeedbackRating(star)}
-                className={`text-2xl ${star <= feedbackRating ? 'text-yellow-400' : 'text-gray-300'}`}
+                className={`text-2xl ${star <= feedbackRating ? "text-yellow-400" : "text-gray-300"}`}
               >
                 ★
               </button>
@@ -331,15 +510,14 @@ export default function GrievanceDetailPage() {
           <textarea
             className="input-field text-sm resize-none mb-3"
             rows={3}
-            placeholder={t("grievance.feedbackPlaceholder") || "Tell us about your experience (optional)..."}
+            placeholder={
+              t("grievance.feedbackPlaceholder") || "Tell us about your experience (optional)..."
+            }
             value={feedbackText}
             onChange={(e) => setFeedbackText(e.target.value)}
           />
           <div className="flex gap-2">
-            <button
-              onClick={() => setShowFeedback(false)}
-              className="btn-secondary flex-1 !py-2"
-            >
+            <button onClick={() => setShowFeedback(false)} className="btn-secondary flex-1 !py-2">
               Cancel
             </button>
             <button
@@ -347,7 +525,7 @@ export default function GrievanceDetailPage() {
               disabled={submittingFeedback || feedbackRating === 0}
               className="btn-primary flex-1 !py-2 disabled:opacity-40"
             >
-              {submittingFeedback ? 'Submitting...' : 'Submit Feedback'}
+              {submittingFeedback ? "Submitting..." : "Submit Feedback"}
             </button>
           </div>
         </div>
@@ -365,7 +543,8 @@ export default function GrievanceDetailPage() {
             <p className="text-sm text-gray-600 dark:text-gray-400">{grievance.worker_feedback}</p>
           )}
           <p className="text-xs text-gray-400 mt-2">
-            Submitted: {grievance.feedback_at ? new Date(grievance.feedback_at).toLocaleDateString() : ''}
+            Submitted:{" "}
+            {grievance.feedback_at ? new Date(grievance.feedback_at).toLocaleDateString() : ""}
           </p>
         </div>
       )}
