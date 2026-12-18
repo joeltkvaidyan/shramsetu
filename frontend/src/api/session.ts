@@ -34,6 +34,52 @@ const LEGACY_KEYS = ["shramsetu.token", "gov_token", "employer_token", "citizen_
 
 let role: SessionRole | null = null;
 let refreshing: Promise<boolean> | null = null;
+
+/**
+ * Last session the server confirmed on this device.
+ *
+ * Used for one purpose only: while the device is genuinely offline, the guard
+ * can still open the pages whose content is cached (the wage evidence sheet,
+ * the ID card) instead of showing a retry screen to a worker standing at a
+ * labour-office counter. It grants no server access — every request still
+ * carries the httpOnly cookie, and the first successful probe once the network
+ * returns replaces this answer with the server's. Cleared on sign-out and on a
+ * real 401.
+ */
+const SESSION_CACHE_KEY = "shramsetu.sessionCache";
+const CACHED_ROLES: SessionRole[] = ["worker", "employer", "citizen", "government"];
+
+function cacheConfirmedSession(session: ResolvedSession): void {
+  try {
+    localStorage.setItem(
+      SESSION_CACHE_KEY,
+      JSON.stringify({ role: session.role, worker: session.worker ?? null }),
+    );
+  } catch {
+    /* storage blocked — offline access is simply unavailable */
+  }
+}
+
+function clearCachedSession(): void {
+  try {
+    localStorage.removeItem(SESSION_CACHE_KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+function readCachedSession(): ResolvedSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { role?: unknown; worker?: Worker | null };
+    if (!CACHED_ROLES.includes(parsed.role as SessionRole)) return null;
+    const cachedRole = parsed.role as SessionRole;
+    return parsed.worker ? { role: cachedRole, worker: parsed.worker } : { role: cachedRole };
+  } catch {
+    return null;
+  }
+}
 const expiryListeners = new Set<() => void>();
 
 /**
@@ -96,6 +142,7 @@ export function forgetSession(): void {
   role = null;
   resolved = null;
   probing = null;
+  clearCachedSession();
 }
 
 export function onSessionExpired(listener: () => void): () => void {
@@ -168,6 +215,7 @@ async function probeSession(retried: boolean): Promise<ResolvedSession | null> {
     if (!data || typeof data.role !== "string") return null;
     role = data.role;
     resolved = data.worker ? { role: data.role, worker: data.worker } : { role: data.role };
+    cacheConfirmedSession(resolved);
     return resolved;
   } catch (err) {
     // An expired access cookie is not a signed-out visitor: refresh once, then
@@ -179,7 +227,23 @@ async function probeSession(retried: boolean): Promise<ResolvedSession | null> {
     if (axios.isAxiosError(err) && err.response?.status === 401) {
       role = null;
       resolved = null;
+      clearCachedSession();
       return null;
+    }
+    // Offline, DNS failure, connection refused, or a gateway/proxy error (the
+    // dev proxy answers 500 when the API is down) with a previously confirmed
+    // session: open the app so the cached pages (evidence sheet, ID card) can
+    // be read. A 4xx stays an error — that is the server answering about this
+    // session, and pretending otherwise would show a revoked user their data.
+    const infrastructureFailure =
+      axios.isAxiosError(err) && (!err.response || (err.response.status ?? 0) >= 500);
+    if (infrastructureFailure) {
+      const cached = readCachedSession();
+      if (cached) {
+        role = cached.role;
+        resolved = cached;
+        return cached;
+      }
     }
     // Network failure or 5xx: not "signed out", so let the caller offer retry
     // instead of bouncing a signed-in user to the login page.

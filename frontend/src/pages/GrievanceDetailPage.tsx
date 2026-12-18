@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Screen } from "../components/Screen";
-import { FileText, Image as ImageIcon, Loader2, SendHorizontal } from "lucide-react";
+import { Clock, FileText, Image as ImageIcon, Loader2, SendHorizontal, Volume2 } from "lucide-react";
+import { Button } from "../components/ui/Button";
+import { speak, speechSupported } from "../services/speak";
 import { GrievanceStatusBadge } from "../components/GrievanceStatusBadge";
 import { api, apiErrorDetail } from "../api/client";
 import type { GrievanceDetail } from "../types";
 
 export default function GrievanceDetailPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -24,6 +26,12 @@ export default function GrievanceDetailPage() {
   const [feedbackRating, setFeedbackRating] = useState(0);
   const [feedbackText, setFeedbackText] = useState("");
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  // The worker's half of the outcome: confirm the office's closure, or send
+  // the complaint back with what is still wrong.
+  const [resolutionBusy, setResolutionBusy] = useState<null | "confirm" | "reopen">(null);
+  const [showReopen, setShowReopen] = useState(false);
+  const [reopenNote, setReopenNote] = useState("");
+  const [resolutionError, setResolutionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -88,6 +96,24 @@ export default function GrievanceDetailPage() {
       alert(t("common.error"));
     } finally {
       setSubmittingComment(false);
+    }
+  };
+
+  const submitResolution = async (confirmed: boolean) => {
+    setResolutionError(null);
+    setResolutionBusy(confirmed ? "confirm" : "reopen");
+    try {
+      await api.post(`/grievances/${id}/resolution`, {
+        confirmed,
+        ...(confirmed ? {} : { note: reopenNote.trim() || undefined }),
+      });
+      setShowReopen(false);
+      setReopenNote("");
+      await load();
+    } catch (err) {
+      setResolutionError(apiErrorDetail(err) || t("common.error"));
+    } finally {
+      setResolutionBusy(null);
     }
   };
 
@@ -173,6 +199,139 @@ export default function GrievanceDetailPage() {
           )}
         </div>
       </div>
+
+      {/* The worker's deadline clock. The office already sees the SLA; without
+          this, the person waiting is the only one who cannot tell whether the
+          deadline has passed. */}
+      {canModify && grievance.days_since_filed !== null && grievance.days_since_filed !== undefined && (
+        <div
+          className={`card mb-4 border-l-4 ${
+            grievance.sla_overdue ? "border-red-500" : "border-brand-500"
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-ink">
+                {t("grievance.clockFiled", { days: grievance.days_since_filed })}
+              </p>
+              {grievance.sla_overdue ? (
+                <p className="mt-1 text-sm text-red-700 dark:text-red-300">
+                  {t("grievance.clockOverdue", {
+                    days: Math.abs(grievance.days_to_deadline ?? 0),
+                  })}
+                </p>
+              ) : grievance.days_to_deadline !== null && grievance.days_to_deadline !== undefined ? (
+                <p className="mt-1 text-sm text-ink-secondary">
+                  {t("grievance.clockDue", { days: grievance.days_to_deadline })}
+                </p>
+              ) : null}
+              {grievance.escalated && (
+                <p className="mt-1 text-xs font-semibold text-ink-muted">
+                  {t("grievance.clockEscalated")}
+                </p>
+              )}
+              {speechSupported() && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() =>
+                    speak(
+                      `${grievance.subject}. ${t(
+                        `grievance.status.${grievance.status}`,
+                        grievance.status,
+                      )}. ${t("grievance.clockFiled", {
+                        days: grievance.days_since_filed,
+                      })}`,
+                      i18n.language || "en",
+                    )
+                  }
+                >
+                  <Volume2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  {t("grievance.readStatus")}
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Outcome check. The office marked this resolved; only the worker can say
+          whether the problem is actually gone. Confirming is final; sending it
+          back reopens the complaint at the labour office with a timeline entry,
+          so a desk closure can never pass silently as a fix. */}
+      {grievance.status === "resolved" &&
+        (grievance.resolution_confirmed_at ? (
+          <div className="card mb-4 border-l-4 border-green-500">
+            <p className="text-sm font-semibold text-green-700 dark:text-green-400">
+              ✓{" "}
+              {t("grievance.resolutionConfirmedOn", {
+                date: new Date(grievance.resolution_confirmed_at).toLocaleDateString(),
+              })}
+            </p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {t("grievance.resolutionExplainer")}
+            </p>
+          </div>
+        ) : (
+          <div className="card mb-4 border-2 border-dashed border-brand-300 dark:border-brand-800">
+            <h2 className="text-base font-bold text-gray-900 dark:text-gray-100">
+              {t("grievance.resolutionQuestion")}
+            </h2>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {t("grievance.resolutionExplainer")}
+            </p>
+            {resolutionError && (
+              <p role="alert" className="field-error mt-2">
+                {resolutionError}
+              </p>
+            )}
+            <div className="mt-3 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => submitResolution(true)}
+                disabled={resolutionBusy !== null}
+                className="min-h-tap w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-green-700 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
+              >
+                {resolutionBusy === "confirm"
+                  ? t("common.loading")
+                  : t("grievance.confirmResolved")}
+              </button>
+              {!showReopen ? (
+                <button
+                  type="button"
+                  onClick={() => setShowReopen(true)}
+                  disabled={resolutionBusy !== null}
+                  className="btn-secondary w-full !py-3"
+                >
+                  {t("grievance.notResolved")}
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  <textarea
+                    rows={3}
+                    maxLength={1000}
+                    className="input-field resize-none text-sm"
+                    placeholder={t("grievance.reopenNotePlaceholder")}
+                    value={reopenNote}
+                    onChange={(e) => setReopenNote(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => submitResolution(false)}
+                    disabled={resolutionBusy !== null}
+                    className="min-h-tap w-full rounded-xl border-2 border-red-300 px-4 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-50 active:scale-[0.98] disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                  >
+                    {resolutionBusy === "reopen"
+                      ? t("common.loading")
+                      : t("grievance.reopenSubmit")}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
 
       <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2 uppercase tracking-wide">
         {t("grievance.attachments")}

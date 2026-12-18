@@ -38,8 +38,26 @@ const SLA_DAYS = { urgent: 7, high: 14, medium: 30, low: 45 };
 
 const nextComplaintNumber = () => `GR-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 
+/**
+ * The worker's deadline clock. The office has an SLA and an escalation ladder;
+ * the worker has never been shown either. These are derived, never stored, so
+ * they cannot disagree with the complaint's own dates.
+ */
+function deadlineFields(g, now = new Date()) {
+  const filedAt = g.createdAt ? new Date(g.createdAt) : null;
+  const dueAt = g.sla_deadline ? new Date(g.sla_deadline) : null;
+  const open = !["resolved", "rejected", "withdrawn"].includes(g.status);
+  const DAY = 86_400_000;
+  return {
+    days_since_filed: filedAt ? Math.max(0, Math.floor((now - filedAt) / DAY)) : null,
+    days_to_deadline: dueAt ? Math.ceil((dueAt - now) / DAY) : null,
+    sla_overdue: Boolean(open && dueAt && now > dueAt),
+  };
+}
+
 function detailJSON(g, worker = null) {
   return {
+    ...deadlineFields(g),
     id: String(g._id),
     complaint_number: g.complaint_number,
     category: g.category,
@@ -55,6 +73,9 @@ function detailJSON(g, worker = null) {
     created_at: g.createdAt,
     updated_at: g.updatedAt,
     resolved_at: g.resolved_at,
+    resolution_confirmed_at: g.resolution_confirmed_at ?? null,
+    reopened_at: g.reopened_at ?? null,
+    reopen_count: g.reopen_count ?? 0,
     worker_rating: g.worker_rating,
     worker_feedback: g.worker_feedback,
     feedback_at: g.feedback_at,
@@ -335,6 +356,69 @@ router.post("/:id/comments", authenticate, requireWorker, async (req, res) => {
     res.status(201).json({ detail: "Comment added" });
   } catch (err) {
     fail(res, err, "Could not add comment.");
+  }
+});
+
+// ── Resolution: did the office's answer actually fix it? ─────────────
+//
+// Closing a complaint is an officer's decision; fixing it is not. This is the
+// worker's half of the record: confirm that the problem is gone, or send the
+// complaint back to the office with what is still wrong. Reopening clears
+// `resolved_at` (it is open again) but keeps the original timeline, so a case
+// that was closed and sent back reads as exactly that — and the government
+// funnel can report confirmed resolutions separately from desk closures.
+router.post("/:id/resolution", authenticate, requireWorker, async (req, res) => {
+  try {
+    const g = await Grievance.findOne({ _id: req.params.id, owner_id: req.userId });
+    if (!g) return res.status(404).json({ detail: "Grievance not found." });
+
+    const confirmed = req.body?.confirmed;
+    if (typeof confirmed !== "boolean") {
+      return res.status(422).json({ detail: "confirmed must be true or false" });
+    }
+    const note = String(req.body?.note || "").trim().slice(0, 1000) || null;
+
+    if (confirmed) {
+      if (g.status !== "resolved") {
+        return res.status(400).json({ detail: "Only a resolved complaint can be confirmed." });
+      }
+      // Repeat taps must not stack timeline entries: this answer is final.
+      if (g.resolution_confirmed_at) {
+        return res.json({ detail: "Resolution already confirmed", grievance: detailJSON(g) });
+      }
+      g.resolution_confirmed_at = new Date();
+      g.timeline.push({
+        status: "resolution_confirmed",
+        note,
+        changed_by: "Worker",
+        created_at: new Date(),
+      });
+      await g.save();
+      await audit({ actorRole: "worker", actorIdentifier: req.userId, action: "grievance.resolution_confirm", resourceType: "grievance", resourceId: String(g._id), ip: req.ip, success: true });
+      return res.json({ detail: "Resolution confirmed", grievance: detailJSON(g) });
+    }
+
+    if (g.status !== "resolved") {
+      return res.status(400).json({ detail: "Only a resolved complaint can be sent back." });
+    }
+    if (g.resolution_confirmed_at) {
+      return res.status(400).json({ detail: "This resolution was already confirmed and cannot be reopened." });
+    }
+    g.status = "under_review";
+    g.resolved_at = null;
+    g.reopened_at = new Date();
+    g.reopen_count = (g.reopen_count ?? 0) + 1;
+    g.timeline.push({
+      status: "reopened",
+      note: note || "Worker reported the problem is not resolved.",
+      changed_by: "Worker",
+      created_at: new Date(),
+    });
+    await g.save();
+    await audit({ actorRole: "worker", actorIdentifier: req.userId, action: "grievance.reopen", resourceType: "grievance", resourceId: String(g._id), ip: req.ip, success: true });
+    res.json({ detail: "Sent back to the labour office", status: g.status, grievance: detailJSON(g) });
+  } catch (err) {
+    fail(res, err, "Could not record the resolution outcome.");
   }
 });
 

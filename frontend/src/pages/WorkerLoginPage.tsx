@@ -1,7 +1,7 @@
 import { FormEvent, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Screen } from "../components/Screen";
+import { AuthShell } from "../components/layout/AuthShell";
 import { api, apiErrorDetail } from "../api/client";
 import { useAuth } from "../store/AuthContext";
 import { Smartphone, KeyRound, AlertCircle, Loader2 } from "lucide-react";
@@ -33,7 +33,8 @@ export default function WorkerLoginPage() {
     // Get values from refs as backup (in case React state didn't update on mobile)
     const mobile = mobileRef.current?.value || mobileNumber;
     const otpVal = otpRef.current?.value || otp;
-    const passVal = passwordRef.current?.value || password;
+    // Trailing whitespace from a pasted credential must not fail the check.
+    const passVal = (passwordRef.current?.value || password).trim();
 
     const sanitizedMobile = mobile.replace(/\D/g, "");
 
@@ -80,7 +81,7 @@ export default function WorkerLoginPage() {
         }
         const res = await api.post("/auth/worker/login", {
           mobile_number: sanitizedMobile,
-          password: passVal,
+          password: passVal.trim(),
         });
         completeLogin(res.data.worker);
         navigate("/worker/dashboard");
@@ -98,7 +99,7 @@ export default function WorkerLoginPage() {
   };
 
   return (
-    <Screen title={t("auth.login")} onBack={true}>
+    <AuthShell title={t("landing.loginWorker")} subtitle={t("landing.tagline")}>
       {/* Mode Toggle */}
       <div className="flex bg-gray-100 dark:bg-gray-800 rounded-2xl p-1 mb-6 animate-fade-up">
         <button
@@ -262,6 +263,6 @@ export default function WorkerLoginPage() {
           Recover with your recovery key
         </button>
       </p>
-    </Screen>
+    </AuthShell>
   );
 }

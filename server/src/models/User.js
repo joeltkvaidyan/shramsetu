@@ -89,6 +89,16 @@ const UserSchema = new Schema(
     // Privacy notice at registration: worker consented to chat text/voice
     // being processed by third-party AI providers (see the registration UI).
     consent_ai_processing: { type: Boolean, default: false },
+    // DPDP withdrawal record. `consent_ai_processing` alone cannot tell a
+    // torn-down consent from a legacy row that never had one, so the
+    // withdrawal timestamp is the authoritative "no" and the AI routes read it.
+    consent_withdrawn_at: { type: Date, default: null },
+    consent_updated_at: { type: Date, default: null },
+    // Erasure: the row is anonymised, not removed, because a filed complaint
+    // and an employer's payment record still reference it. A worker whose data
+    // was erased must never be able to log in again, and this timestamp is the
+    // record that the request was carried out.
+    erased_at: { type: Date, default: null },
     is_active: { type: Boolean, default: true },
   },
   { timestamps: true, collection: "users" }

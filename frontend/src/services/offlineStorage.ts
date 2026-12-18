@@ -307,8 +307,45 @@ export async function removeSyncItem(id: string): Promise<void> {
   await db.delete("pendingSync", id);
 }
 
-// === Settings ===
+// === Documents a worker carries into a dead zone ===
+//
+// The wage evidence sheet and the ID card are needed at the labour office,
+// which is exactly where signal usually is not. Both keep their last successful
+// server copy, timestamped, so the screen can say "offline copy from …" instead
+// of showing an error to someone already standing at the counter.
 
+export interface CachedSnapshot<T> {
+  data: T;
+  cachedAt: number;
+}
+
+export async function cacheEvidencePack(userId: string, pack: unknown): Promise<void> {
+  const db = await getDB();
+  await db.put("settings", { key: `evidence-pack:${userId}`, data: pack, cachedAt: Date.now() });
+}
+
+export async function getCachedEvidencePack(
+  userId: string,
+): Promise<CachedSnapshot<unknown> | null> {
+  const db = await getDB();
+  const row = await db.get("settings", `evidence-pack:${userId}`);
+  if (!row || row.data === undefined) return null;
+  return { data: row.data, cachedAt: Number(row.cachedAt) || 0 };
+}
+
+export async function cacheIdCard(userId: string, card: unknown): Promise<void> {
+  const db = await getDB();
+  await db.put("settings", { key: `id-card:${userId}`, data: card, cachedAt: Date.now() });
+}
+
+export async function getCachedIdCard(userId: string): Promise<CachedSnapshot<unknown> | null> {
+  const db = await getDB();
+  const row = await db.get("settings", `id-card:${userId}`);
+  if (!row || row.data === undefined) return null;
+  return { data: row.data, cachedAt: Number(row.cachedAt) || 0 };
+}
+
+// === Settings ===
 export async function saveSetting(key: string, value: unknown): Promise<void> {
   const db = await getDB();
   await db.put("settings", { key, value });

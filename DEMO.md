@@ -192,8 +192,8 @@ flowchart TD
 Run it. These are the numbers as of this commit:
 
 ```bash
-cd server    && npm test    # 329 passed — scoping, ownership, upload crypto, rate limits, insurance, SLA escalation
-cd frontend  && npm test    # 184 passed — wallet PIN lockout, auth gate, i18n bundle parity
+cd server    && npm test    # 393 passed — scoping, ownership, upload crypto, rate limits, insurance, SLA escalation, DPDP, audit chain
+cd frontend  && npm test    # 190 passed — wallet PIN lockout, auth gate, i18n bundle parity
 cd ai-service && venv/Scripts/python -m pytest   # 103 passed — corpus, RAG, PII, injection, cold start
 cd server    && npm run verify                  # 34 live checks across BOTH services
 ```
@@ -235,10 +235,22 @@ what produces confident wrong answers.
 These are in [docs/SECURITY.md](docs/SECURITY.md) and [README.md](README.md);
 rehearse them, because volunteering a limit reads as competence.
 
-- **No SMS delivery.** OTPs print to a terminal; there is no real SMS
-  gateway and no verified government integration.
-- **OTP is development-only.** The code prints the OTP rather than sending it,
-  and it works only on the terminal that owns the server.
+- **No SMS was actually delivered here.** The adapter supports MSG91, Twilio
+  and a generic webhook, but no gateway credentials were available, so OTPs
+  printed to the terminal in every run. Real delivery is untested.
+- **Status-change SMS is opt-in** (`SMS_NOTIFY_EVENTS=true`) and needs a
+  separate MSG91 Flow template (`MSG91_NOTIFY_TEMPLATE_ID`). Without a template
+  the sender reports "unsupported"; it never silently drops a message.
+- **OTP is development-only in this setup.** The code prints the OTP rather than
+  sending it, and it works only on the terminal that owns the server.
+- **Erasure anonymises; it does not delete everything.** A worker can request
+  erasure under Settings, but complaint and engagement shells stay for the
+  audit trail with free text and evidence stripped.
+- **The audit hash chain is in the same database.** It detects edits but is not
+  anchored to an external system, so a host-level attacker can rewrite it.
+- **Backup scripts are untested here.** `server/scripts/backup-mongo.sh` and
+  `restore-mongo.sh` need Docker and a real Mongo; neither was run on this
+  machine.
 - **AI is informational, not legal advice**, and only answers from the bundled
   corpus. It refuses rather than guessing.
 - **Wage entries and grievances are self-reported** — never verified against an
@@ -252,7 +264,10 @@ rehearse them, because volunteering a limit reads as competence.
 - **Rate limiting is per-process and in-memory**, so a multi-instance
   deployment would need a shared store (Redis).
 - **Single language coverage is 6** (en, hi, bn, te, ta, ml); the registry is
-  data-driven, so adding one is a JSON file plus a registry entry.
+  data-driven, so adding one is a JSON file plus a registry entry. Odia and
+  Assamese are **not** shipped: `scripts/check-locales.mjs` rejects a locale
+  value that is byte-identical to English, and unreviewed machine translation
+  would be worse than an honest gap. Add them only with a native reviewer.
 - **Not production-ready.** With `ENV=production` the server *refuses to boot*
   unless `JWT_SECRET_KEY` is set, the admin password is changed, OTP echo is
   off, demo seeding is off, `DOC_MASTER_KEY` is set and MongoDB is not the

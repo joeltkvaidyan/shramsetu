@@ -101,6 +101,45 @@ export const config = {
     maxAttempts: int(process.env.OTP_MAX_ATTEMPTS, 5),
   },
 
+  // SMS delivery of the OTP. `terminal` prints the code to the server log and
+  // is the development default; production refuses it, because a worker who
+  // never receives the code cannot register or sign in at all.
+  sms: {
+    provider: (process.env.SMS_PROVIDER || "terminal").trim().toLowerCase(),
+    // An explicit, loud escape hatch for a demonstration deployment where no
+    // gateway exists. Off by default: a real deployment must deliver the OTP.
+    allowTerminalInProduction: bool(process.env.SMS_ALLOW_TERMINAL, false),
+    senderId: process.env.SMS_SENDER_ID || "SHRMST",
+    timeoutMs: int(process.env.SMS_TIMEOUT_MS, 10000),
+    // Spend guard: a real gateway turns the OTP form into a bill. Both
+    // ceilings are per provider per UTC day and are enforced in-process
+    // (utils/smsBudget.js), so a multi-instance deployment needs a shared
+    // counter before these are a hard cap.
+    dailyBudget: int(process.env.SMS_DAILY_BUDGET, 500),
+    perRecipientDaily: int(process.env.SMS_MAX_PER_RECIPIENT_DAY, 8),
+    // Event SMS (complaint escalated, slip issued, policy verified…) is off by
+    // default: it costs money per message and is an operational choice.
+    notifyEvents: bool(process.env.SMS_NOTIFY_EVENTS, false),
+    msg91: {
+      authKey: process.env.MSG91_AUTH_KEY || "",
+      templateId: process.env.MSG91_TEMPLATE_ID || "",
+      url: process.env.MSG91_OTP_URL || "https://control.msg91.com/api/v5/otp",
+      // Free-text MSG91 SMS is template-bound (Flow API). Without this id,
+      // event SMS is reported as unsupported rather than silently dropped.
+      notifyTemplateId: process.env.MSG91_NOTIFY_TEMPLATE_ID || "",
+      flowUrl: process.env.MSG91_FLOW_URL || "https://control.msg91.com/api/v5/flow/",
+    },
+    twilio: {
+      accountSid: process.env.TWILIO_ACCOUNT_SID || "",
+      authToken: process.env.TWILIO_AUTH_TOKEN || "",
+      from: process.env.TWILIO_FROM || "",
+    },
+    webhook: {
+      url: process.env.SMS_WEBHOOK_URL || "",
+      token: process.env.SMS_WEBHOOK_TOKEN || "",
+    },
+  },
+
   bootstrapAdmin: {
     employeeId: process.env.BOOTSTRAP_ADMIN_EMPLOYEE_ID || "ADMIN001",
     password: process.env.BOOTSTRAP_ADMIN_PASSWORD,
@@ -169,6 +208,34 @@ if (!config.jwtSecret) {
   );
 }
 
+const SMS_PROVIDERS = ["terminal", "msg91", "twilio", "webhook"];
+
+/** Everything wrong with the SMS settings, as boot-guard phrases. */
+export function smsConfigProblems(sms = config.sms) {
+  const problems = [];
+  if (!SMS_PROVIDERS.includes(sms.provider)) {
+    problems.push(
+      `SMS_PROVIDER='${sms.provider}' is not supported (expected ${SMS_PROVIDERS.join(", ")})`,
+    );
+  }
+  if (sms.provider === "terminal" && !sms.allowTerminalInProduction) {
+    problems.push(
+      "SMS_PROVIDER=terminal would print login codes to the server log — connect a real gateway, " +
+        "or set SMS_ALLOW_TERMINAL=true to run a demonstration where no worker can sign in by OTP",
+    );
+  }
+  if (sms.provider === "msg91" && (!sms.msg91.authKey || !sms.msg91.templateId)) {
+    problems.push("MSG91_AUTH_KEY / MSG91_TEMPLATE_ID are unset — OTPs could not be delivered");
+  }
+  if (sms.provider === "twilio" && (!sms.twilio.accountSid || !sms.twilio.authToken || !sms.twilio.from)) {
+    problems.push("TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_FROM are unset — OTPs could not be delivered");
+  }
+  if (sms.provider === "webhook" && !sms.webhook.url) {
+    problems.push("SMS_WEBHOOK_URL is unset — OTPs could not be delivered");
+  }
+  return problems;
+}
+
 // ── Production startup guard: fail loud, fail early ─────────────────
 // Every one of these settings is a dev/demo convenience that would be a
 // real vulnerability in production. Refusing to boot beats failing open.
@@ -192,6 +259,7 @@ export function assertProductionSafe() {
   if (!config.aiInternalKey) {
     problems.push("AI_INTERNAL_KEY is unset — the AI service would answer unauthenticated requests");
   }
+  problems.push(...smsConfigProblems());
   if (problems.length) {
     throw new Error(
       "Refusing to boot in production:\n  - " + problems.join("\n  - ") +

@@ -77,6 +77,12 @@ Final-year project scope, stated plainly: what is enforced, what is not.
   fails), per-IP rate limit, request-size cap.
 
 **Availability / operations**
+- Liveness/readiness split on the Node API too: `/health` answers whenever the
+  process is up and never touches MongoDB (a probe must not restart the API
+  during a DB blip); `/health/ready` answers 503 until `readyState` is
+  connected, so a load balancer keeps traffic off an instance whose queries
+  would fail. SIGTERM/SIGINT close the listener, then the Mongo connection,
+  with a 10s force exit.
 - Liveness/readiness split on the AI service. `/health/live` is 200 whenever
   the process is up; `/health/ready` stays 503 until the required warm-up
   (embedding model + FAISS index) has finished. `start-all.ps1` waits on
@@ -89,11 +95,27 @@ Final-year project scope, stated plainly: what is enforced, what is not.
   key/JWT secret, in-memory Mongo.
 - Bootstrap admin is create-only (password never reset on boot).
 - Audit log for government actions and auth events (actor, IP, success).
+  Rows are chained with `prev_hash`/`entry_hash`; `GET /government/audit-chain`
+  and `server/scripts/verify-audit-chain.js` recompute the chain and report the
+  first broken link.
+- DPDP self-service under `/api/v1/account`: consent read/grant/withdraw, a JSON
+  export of the worker's own data, and erasure. Withdrawn AI consent is enforced
+  on the server (`403 ai_consent_withdrawn`), not only hidden in the UI.
+- SMS spend caps (`SMS_DAILY_BUDGET`, `SMS_PER_RECIPIENT_DAILY_BUDGET`) cover
+  OTP and opt-in notification SMS alike.
 
 ## Known limitations (honest list)
 
-1. **No real SMS.** OTP delivery is a terminal printer. Production needs a
-   gateway integration.
+1. **SMS delivery depends on operator credentials.** The adapter supports
+   MSG91 (Send-OTP v5, DLT template), Twilio and a generic JSON webhook; a
+   failed send deletes the OTP row and answers 502 rather than claiming the
+   code was sent. Production refuses to boot with `SMS_PROVIDER=terminal`
+   unless `SMS_ALLOW_TERMINAL=true` is set on purpose (demonstration only).
+   What is NOT in the repository is the gateway account itself, so a fresh
+   clone still prints OTPs to the terminal in development — and docker compose
+   ships that demo opt-in as its default so the stack boots; the server logs a
+   warning on every boot while it is in effect, and a deployment real workers
+   sign in to must set a provider and `SMS_ALLOW_TERMINAL=false`.
 2. **No HTTPS termination here.** TLS must be handled by a reverse proxy or
    load balancer.
 3. **The document PIN is a server-side access control, and offline copies are
@@ -120,15 +142,28 @@ Final-year project scope, stated plainly: what is enforced, what is not.
    injection questions are refused (measured 11/11 in the eval), and the
    system prompt carries no secrets, but generation-time hardening of a
    hosted LLM can never be guaranteed.
-8. **Audit log is append-only within the app**, not tamper-evident (no
-   hash chain / external sink).
-9. **No backups/DR story** in this repository; a real deployment needs
-   MongoDB backups and key-escrow procedures for `DOC_MASTER_KEY` (losing
-   it makes every wallet file unrecoverable — by design).
+8. **The audit hash chain detects edits but is not independently anchored.**
+   Each row commits to the one before it, so a changed or deleted row breaks
+   verification. The chain lives in the same MongoDB, so an attacker who can
+   rewrite the whole collection can also rebuild the chain. An external sink or
+   periodic signed export is still needed.
+9. **Backups exist as scripts, not as a tested procedure.**
+   `server/scripts/backup-mongo.sh` and `restore-mongo.sh` wrap mongodump and
+   mongorestore, and retention cleanup is `server/scripts/purge-retention.js`
+   (run on a timer). No restore drill was executed in this environment (no
+   Docker), so the recovery path is unverified. Key-escrow for `DOC_MASTER_KEY`
+   is still an operator decision: losing it makes every wallet file
+   unrecoverable — by design.
 10. **Eval coverage is retrieval-only** by default (no LLM key needed);
     generation-time grounding quality should be re-measured with `--full`
     when a key is available.
-11. **Known npm advisories in the frontend are unfixed, deliberately.**
+11. **SMS budgets are per-process.** The daily and per-recipient counters in
+    `server/src/utils/smsBudget.js` live in memory and reset on restart. A
+    multi-instance deployment needs a shared counter; until then the cap is a
+    guide, not a hard guarantee. Notification SMS is also opt-in
+    (`SMS_NOTIFY_EVENTS=false` by default), and a gateway without a Flow
+    template is reported as "unsupported" rather than silently dropping.
+12. **Known npm advisories in the frontend are unfixed, deliberately.**
     `npm audit` (re-measured 2026-10-03) reports 7 findings in 2 advisory
     groups, none of them in shipped code:
     - **HIGH — `braces`** stack-exhaustion DoS. Reached through

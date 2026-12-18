@@ -37,12 +37,41 @@ export default function GrievanceListPage() {
   return (
     <>
       <Screen title={t("grievance.title")}>
-        <button
-          onClick={() => navigate("/worker/grievances/new")}
-          className="btn-primary mb-4 flex items-center justify-center gap-2 !w-auto px-6 py-3.5 text-base mx-auto"
-        >
-          <Plus className="h-5 w-5" aria-hidden="true" /> {t("grievance.fileNew")}
-        </button>
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink-secondary">
+            {t("grievance.subtitle", "Track every complaint and its status")}
+          </p>
+          <button
+            onClick={() => navigate("/worker/grievances/new")}
+            className="inline-flex min-h-tap items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+          >
+            <Plus className="h-5 w-5" aria-hidden="true" /> {t("grievance.fileNew")}
+          </button>
+        </div>
+
+        {/* Status tabs */}
+        <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by status">
+          {[
+            { key: "", label: t("grievance.allStatus") },
+            { key: "submitted", label: t("grievance.status.submitted") },
+            { key: "under_review", label: t("grievance.status.under_review") },
+            { key: "resolved", label: t("grievance.status.resolved") },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setFilterStatus(tab.key)}
+              aria-pressed={filterStatus === tab.key}
+              className={`min-h-tap shrink-0 rounded-full border px-4 text-xs font-semibold transition ${
+                filterStatus === tab.key
+                  ? "border-brand-600 bg-brand-600 text-white"
+                  : "border-line bg-surface-raised text-ink-secondary hover:border-brand-300"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
         {/* Search and Filter */}
         <div className="mb-4 space-y-2">
@@ -56,7 +85,7 @@ export default function GrievanceListPage() {
           />
           <div className="flex gap-2">
             <select
-              className="input-field flex-1 text-sm"
+              className="input-field hidden flex-1 text-sm sm:block"
               aria-label={t("grievance.allStatus")}
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
@@ -116,7 +145,7 @@ export default function GrievanceListPage() {
         ) : grievances.length === 0 ? (
           <p className="text-gray-400 text-center py-10">{t("grievance.noComplaints")}</p>
         ) : (
-          <div className="space-y-3 pb-10">
+          <div className="grid gap-3 pb-10 sm:grid-cols-2">
             {grievances
               .filter((g) => {
                 if (!searchQuery) return true;

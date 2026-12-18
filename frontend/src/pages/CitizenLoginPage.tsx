@@ -2,7 +2,7 @@ import { FormEvent, useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AlertCircle, CheckCircle, Home, Loader2, Lock, Phone, User } from "lucide-react";
-import { Screen } from "../components/Screen";
+import { AuthShell } from "../components/layout/AuthShell";
 import { api, apiErrorDetail } from "../api/client";
 import { declareSession } from "../api/session";
 import { Button } from "../components/ui/Button";
@@ -66,7 +66,7 @@ export default function CitizenLoginPage() {
       const res = await api.post<{ recovery_key: string }>("/auth/citizen/register", {
         full_name: fullName.trim(),
         mobile_number: digitsOnly(mobileNumber),
-        password,
+        password: password.trim(),
         current_village_or_city: area.trim() || undefined,
         current_district: district.trim() || undefined,
         current_state: stateName.trim() || undefined,
@@ -102,7 +102,7 @@ export default function CitizenLoginPage() {
     try {
       const res = await api.post<CitizenResponse>("/auth/citizen/login", {
         mobile_number: digitsOnly(mobileNumber),
-        password,
+        password: password.trim(),
       });
       finishLogin(res.data);
     } catch (err) {
@@ -139,7 +139,7 @@ export default function CitizenLoginPage() {
   };
 
   return (
-    <Screen title={t("citizen.title", "Household")} onBack={true}>
+    <AuthShell title={t("citizen.title", "Household")} subtitle={t("landing.loginHousehold")}>
       <div className="max-w-md mx-auto">
         <div className="flex flex-col items-center text-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-500 to-blue-600 flex items-center justify-center shadow-lg shadow-brand-600/25 mb-4">
@@ -368,6 +368,6 @@ export default function CitizenLoginPage() {
           )}
         </p>
       </div>
-    </Screen>
+    </AuthShell>
   );
 }

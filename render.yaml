@@ -96,6 +96,19 @@ services:
       # deployments keep the safer Lax default.
       - key: COOKIE_SAMESITE
         value: none
+      # OTP delivery — without a gateway, no worker can register or sign in.
+      # assertProductionSafe() refuses SMS_PROVIDER=terminal unless
+      # SMS_ALLOW_TERMINAL=true is set deliberately.
+      - key: SMS_PROVIDER
+        value: msg91
+      - key: SMS_ALLOW_TERMINAL
+        value: "false"
+      - key: SMS_SENDER_ID
+        value: SHRMST
+      - key: MSG91_AUTH_KEY
+        sync: false
+      - key: MSG91_TEMPLATE_ID
+        sync: false
 
   # ── 3. AI service (RAG + Groq LLM, fully local STT/TTS) ───────────────
   - type: web

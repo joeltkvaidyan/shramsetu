@@ -23,6 +23,20 @@ import { Badge } from "../components/ui/Badge";
 import { Avatar } from "../components/ui/Avatar";
 import { EmptyState } from "../components/ui/EmptyState";
 import { StatCard, StatGrid } from "../components/ui/StatCard";
+
+/** A worker's ask for the Form V slip on one paid engagement. */
+type SlipRequestRow = {
+  id: string;
+  status: string;
+  note: string | null;
+  engagement: {
+    id: string;
+    worker_name: string;
+    worker_code: string | null;
+    work_date: string;
+    expected_amount: number;
+  } | null;
+};
 import { Modal } from "../components/ui/Modal";
 
 /** Fresh profile from /auth/employer/me — the acceptance gate state lives here. */
@@ -51,6 +65,7 @@ interface EmployerJob {
 }
 
 const WAGE_PERIODS = ["day", "week", "month"];
+const WAGE_BASES = ["day", "hour", "piece", "week", "month"];
 const WORK_TYPES = ["daily", "part_time", "full_time", "seasonal"];
 
 export default function EmployerDashboardPage() {
@@ -69,6 +84,10 @@ export default function EmployerDashboardPage() {
   // Job posting + my listings (employer self-service, gov-accepted only).
   const [occupations, setOccupations] = useState<string[]>([]);
   const [myJobs, setMyJobs] = useState<EmployerJob[] | null>(null);
+  const [slipRequests, setSlipRequests] = useState<SlipRequestRow[] | null>(null);
+  const [slipBusy, setSlipBusy] = useState<string | null>(null);
+  const [decliningRequest, setDecliningRequest] = useState<string | null>(null);
+  const [declineReason, setDeclineReason] = useState("");
   const [showPostForm, setShowPostForm] = useState(false);
   const [postForm, setPostForm] = useState({
     title: "",
@@ -85,6 +104,16 @@ export default function EmployerDashboardPage() {
     contact_phone: "",
   });
   const [postBusy, setPostBusy] = useState(false);
+
+  // One-day attendance sheet: date + the workers who turned up, all on the
+  // same wage basis and rate. Posts to /records/muster-roll/confirm, which
+  // writes one engagement per worker and never overwrites an existing one.
+  const [musterDate, setMusterDate] = useState(new Date().toISOString().slice(0, 10));
+  const [musterBasis, setMusterBasis] = useState("day");
+  const [musterRate, setMusterRate] = useState("");
+  const [musterSelected, setMusterSelected] = useState<Record<string, boolean>>({});
+  const [musterBusy, setMusterBusy] = useState(false);
+  const [musterResult, setMusterResult] = useState<string | null>(null);
 
   // Rating modal state
   const [ratingWorker, setRatingWorker] = useState<PublicWorker | null>(null);
@@ -157,10 +186,54 @@ export default function EmployerDashboardPage() {
     }
   }, []);
 
+  // Workers waiting on their Form V slip. The slip stays employer-issued —
+  // this list only says who is waiting and for which paid day.
+  const loadSlipRequests = useCallback(async () => {
+    try {
+      const res = await employerApi.get("/wage-slips/requests");
+      setSlipRequests(res.data.requests ?? []);
+    } catch {
+      setSlipRequests([]);
+    }
+  }, []);
+
   useEffect(() => {
     void load();
     void loadMyJobs();
-  }, [load, loadMyJobs]);
+    void loadSlipRequests();
+  }, [load, loadMyJobs, loadSlipRequests]);
+
+  const issueSlip = async (request: SlipRequestRow) => {
+    if (!request.engagement) return;
+    setSlipBusy(request.id);
+    setError("");
+    try {
+      await employerApi.post("/wage-slips", { engagement_id: request.engagement.id });
+      setNote(`Wage slip issued for ${request.engagement.worker_name}.`);
+      await loadSlipRequests();
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setSlipBusy(null);
+    }
+  };
+
+  const declineSlip = async (request: SlipRequestRow) => {
+    setSlipBusy(request.id);
+    setError("");
+    try {
+      await employerApi.post(`/wage-slips/requests/${request.id}/decline`, {
+        reason: declineReason.trim(),
+      });
+      setDecliningRequest(null);
+      setDeclineReason("");
+      await loadSlipRequests();
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setSlipBusy(null);
+    }
+  };
 
   const setPostField = (key: keyof typeof postForm, value: string) =>
     setPostForm((f) => ({ ...f, [key]: value }));
@@ -199,6 +272,52 @@ export default function EmployerDashboardPage() {
       setError(apiErrorDetail(err) || "Could not post the listing.");
     } finally {
       setPostBusy(false);
+    }
+  };
+
+  const submitMuster = async () => {
+    const ids = Object.keys(musterSelected).filter((id) => musterSelected[id]);
+    if (ids.length === 0) {
+      setError("Tick at least one worker who turned up.");
+      return;
+    }
+    const rate = Number(musterRate);
+    if (musterRate === "" || !Number.isFinite(rate) || rate < 0) {
+      setError("Enter the agreed wage for the day (a number of ₹, 0 or more).");
+      return;
+    }
+    setMusterBusy(true);
+    setError("");
+    setMusterResult(null);
+    try {
+      const { data } = await employerApi.post("/records/muster-roll/confirm", {
+        work_date: musterDate,
+        workers: ids.map((id) => ({
+          worker_id: id,
+          wage_basis: musterBasis,
+          agreed_wage: rate,
+        })),
+      });
+      const skipped = Array.isArray(data?.results)
+        ? data.results.filter((r: { status: string }) => r.status !== "recorded")
+        : [];
+      setMusterResult(
+        `Recorded ${data?.recorded ?? 0} of ${ids.length} worker` +
+          `${ids.length === 1 ? "" : "s"} for ${data?.work_date ?? musterDate}.` +
+          (skipped.length
+            ? ` ${skipped.length} skipped: ` +
+              Array.from(
+                new Set(skipped.map((r: { reason?: string }) => r.reason || "unknown")),
+              ).join(", ") +
+              "."
+            : "") +
+          " Each day is your declaration, written into the worker's wage diary — not a government-verified wage.",
+      );
+      setMusterSelected({});
+    } catch (err) {
+      setError(apiErrorDetail(err) || "Could not record the attendance sheet.");
+    } finally {
+      setMusterBusy(false);
     }
   };
 
@@ -544,6 +663,119 @@ export default function EmployerDashboardPage() {
           )}
         </Card>
 
+        {/* Record attendance — one day, many workers */}
+        {(workers?.length ?? 0) > 0 && (
+          <Card className="p-5">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center">
+                <ClipboardList
+                  className="h-4.5 w-4.5 text-brand-600 dark:text-brand-400"
+                  aria-hidden="true"
+                />
+              </div>
+              <div>
+                <h3 className="font-bold text-gray-900 dark:text-gray-100">
+                  Record attendance
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  One day, many workers. Each ticked worker gets that day in their wage diary.
+                  A day already recorded is never overwritten.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="text-xs text-gray-500 dark:text-gray-400">
+                Work date
+                <input
+                  type="date"
+                  max={new Date().toISOString().slice(0, 10)}
+                  value={musterDate}
+                  onChange={(e) => setMusterDate(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-brand-500 outline-none"
+                />
+              </label>
+              <label className="text-xs text-gray-500 dark:text-gray-400">
+                Wage basis
+                <select
+                  value={musterBasis}
+                  onChange={(e) => setMusterBasis(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-brand-500 outline-none"
+                >
+                  {WAGE_BASES.map((b) => (
+                    <option key={b} value={b}>
+                      per {b}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs text-gray-500 dark:text-gray-400">
+                Agreed wage (₹)
+                <input
+                  type="number"
+                  min={0}
+                  value={musterRate}
+                  onChange={(e) => setMusterRate(e.target.value)}
+                  placeholder="e.g. 500"
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-brand-500 outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {Object.values(musterSelected).filter(Boolean).length} of {workers?.length ?? 0}{" "}
+                workers ticked
+              </p>
+              <button
+                type="button"
+                className="text-xs font-medium text-brand-700 dark:text-brand-400 hover:underline"
+                onClick={() => {
+                  const all: Record<string, boolean> = {};
+                  for (const w of workers ?? []) all[w.id] = true;
+                  setMusterSelected(all);
+                }}
+              >
+                Select all
+              </button>
+            </div>
+            <div className="mt-2 max-h-56 overflow-y-auto space-y-1">
+              {(workers ?? []).map((w) => (
+                <label
+                  key={w.id}
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(musterSelected[w.id])}
+                    onChange={(e) =>
+                      setMusterSelected((s) => ({ ...s, [w.id]: e.target.checked }))
+                    }
+                    className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                  />
+                  <span className="text-sm text-gray-900 dark:text-gray-100">{w.full_name}</span>
+                  <span className="text-xs text-gray-400">{w.worker_code}</span>
+                </label>
+              ))}
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-gray-400 max-w-lg">
+                You are declaring the wage. ShramSetu records it; the labour office does not
+                verify it here.
+              </p>
+              <Button onClick={() => void submitMuster()} loading={musterBusy}>
+                Confirm attendance
+              </Button>
+            </div>
+            {musterResult && (
+              <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400">
+                {musterResult}
+              </p>
+            )}
+          </Card>
+        )}
+
         {/* My listings */}
         {myJobs !== null && myJobs.length > 0 && (
           <section className="space-y-3">
@@ -594,6 +826,100 @@ export default function EmployerDashboardPage() {
                 </div>
               </Card>
             ))}
+          </section>
+        )}
+
+        {/* Wage-slip requests */}
+        {slipRequests && slipRequests.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <ClipboardList className="h-4.5 w-4.5 text-gray-500" aria-hidden="true" />
+              <h3 className="font-bold text-gray-900 dark:text-gray-100">Wage-slip requests</h3>
+              <span className="text-xs text-gray-400">{slipRequests.length}</span>
+            </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              A worker asked for their Form V slip. Issuing it uses the payment already
+              recorded; if you cannot issue one, decline with a reason they can read.
+            </p>
+            {slipRequests.map((request) =>
+              request.engagement ? (
+                <Card key={request.id} className="p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-gray-900 dark:text-gray-100">
+                        {request.engagement.worker_name}
+                        {request.engagement.worker_code
+                          ? ` · ${request.engagement.worker_code}`
+                          : ""}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {new Date(request.engagement.work_date).toLocaleDateString()} · ₹
+                        {Number(request.engagement.expected_amount).toLocaleString("en-IN")}
+                      </p>
+                      {request.note && (
+                        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+                          “{request.note}”
+                        </p>
+                      )}
+                    </div>
+                    <Badge tone={request.status === "pending" ? "warning" : "neutral"}>
+                      {request.status}
+                    </Badge>
+                  </div>
+                  {request.status === "pending" && (
+                    <div className="mt-3">
+                      {decliningRequest === request.id ? (
+                        <div className="space-y-2">
+                          <input
+                            className="input-field"
+                            value={declineReason}
+                            onChange={(e) => setDeclineReason(e.target.value)}
+                            placeholder="Why can you not issue it? (required)"
+                            maxLength={300}
+                          />
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              onClick={() => void declineSlip(request)}
+                              loading={slipBusy === request.id}
+                            >
+                              Send decline
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setDecliningRequest(null);
+                                setDeclineReason("");
+                              }}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => void issueSlip(request)}
+                            loading={slipBusy === request.id}
+                          >
+                            Issue wage slip
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setDecliningRequest(request.id)}
+                          >
+                            Decline
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </Card>
+              ) : null,
+            )}
           </section>
         )}
 

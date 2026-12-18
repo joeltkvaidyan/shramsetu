@@ -367,6 +367,16 @@ export default function WageLogPage() {
               >
                 {t("wages.exportCSV", "Export CSV")}
               </Button>
+              {/* The complaint page is evidence; this is the same record as one
+                  printable sheet a labour office can read. */}
+              <Button
+                variant="secondary"
+                size="sm"
+                className="flex-1"
+                onClick={() => navigate("/worker/wages/evidence")}
+              >
+                {t("wages.evidence.button")}
+              </Button>
             </div>
           )}
         </Card>

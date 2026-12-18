@@ -50,70 +50,60 @@ export default {
           DEFAULT: "var(--color-border)",
           strong: "var(--color-border-strong)",
         },
-        // Brick. The palette is drawn from the materials a worker stands in
-        // front of: fired brick (#9a3f19), sand (#f7f0e4) and set cement. It
-        // replaced an emerald ramp that had nothing to do with the work — see
-        // design/tokens.css for the semantic layer and its contrast gate.
-        // 600/700 are the light-theme workhorses (buttons, links); 300/400 are
-        // their dark-theme counterparts, because brick at 700 is unreadable on
-        // a charcoal surface.
+        // Forest green ramp. 600 is the primary (#075c3b), 500 the emerald
+        // secondary (#128653); 300/400 are the dark-theme counterparts.
         brand: {
-          50: "#fdf4ee",
-          100: "#fae5d7",
-          200: "#f3c9af",
-          300: "#e8a47f",
-          400: "#d97e50",
-          500: "#c25a2c",
-          600: "#9a3f19",
-          700: "#7e3213",
-          800: "#65280f",
-          900: "#4e1f0d",
-          950: "#38160a",
+          50: "#ecf7f0",
+          100: "#d4edde",
+          200: "#a8dac0",
+          300: "#73c29d",
+          400: "#3fa578",
+          500: "#128653",
+          600: "#075c3b",
+          700: "#064c31",
+          800: "#053e29",
+          900: "#043220",
+          950: "#021e13",
         },
-        // Warm neutrals in place of Tailwind's blue-greys. Cement and sand are
-        // the app's greys: same lightness steps as before (so every existing
-        // bg-gray-*/text-gray-* keeps its meaning and its contrast) but warm,
-        // which is what stops the brick accents from looking pasted on.
+        // Soft green-tinted neutrals. Same lightness steps as Tailwind's grey
+        // so existing bg-gray-* / text-gray-* classes keep their meaning.
         gray: {
-          50: "#fbf8f3",
-          100: "#f4eee5",
-          200: "#e6dccc",
-          300: "#d3c5b2",
-          400: "#a99580",
-          500: "#816f5e",
-          600: "#6b5b4b",
-          700: "#55483b",
-          800: "#3c332b",
-          900: "#2a231d",
-          950: "#1a1511",
+          50: "#f8faf6",
+          100: "#f1f5f1",
+          200: "#e2eae3",
+          300: "#cbd8ce",
+          400: "#9cb0a3",
+          500: "#76897d",
+          600: "#5f7267",
+          700: "#4a5a51",
+          800: "#35423a",
+          900: "#232d27",
+          950: "#141b17",
         },
-        // The government console was built on Tailwind's cool blue-grey slate,
-        // which read as a different product next to the worker app. Same
-        // lightness steps, re-cut in cement so both surfaces belong to the same
-        // site. Nothing about the console's dark "control room" look changes.
+        // Dark green-charcoal steps for the government console.
         slate: {
-          50: "#f8f5f1",
-          100: "#f0e9e0",
-          200: "#e2d6c7",
-          300: "#cbb9a4",
-          400: "#a79079",
-          500: "#836e59",
-          600: "#665443",
-          700: "#4e3f33",
-          800: "#3a2f26",
-          900: "#29211b",
-          950: "#191310",
+          50: "#f4f7f5",
+          100: "#e7eeea",
+          200: "#cfdcd4",
+          300: "#a9bfb2",
+          400: "#7e9788",
+          500: "#5f796b",
+          600: "#4a6155",
+          700: "#3a4e44",
+          800: "#26362e",
+          900: "#16261d",
+          950: "#0e1a14",
         },
-        // Warm gold accent — used sparingly for "premium" moments
-        // (featured tiles, hero highlights, verified marks).
+        // Muted gold accent (#d9a441) — used sparingly for highlights,
+        // verified marks and premium moments.
         gold: {
-          50: "#fffbeb",
-          100: "#fef3c7",
-          200: "#fde68a",
-          300: "#fcd34d",
-          400: "#fbbf24",
-          500: "#f59e0b",
-          600: "#d97706",
+          50: "#fdf8ec",
+          100: "#f9eeca",
+          200: "#f3dc98",
+          300: "#ecc261",
+          400: "#d9a441",
+          500: "#c18c2c",
+          600: "#9d6f1e",
         },
       },
       borderRadius: {
@@ -128,14 +118,14 @@ export default {
         tap: "var(--tap-min)",
       },
       boxShadow: {
-        "glow-brand": "0 0 24px -6px rgba(154, 63, 25, 0.4)",
-        "glow-brand-lg": "0 8px 40px -8px rgba(154, 63, 25, 0.45)",
+        "glow-brand": "0 0 24px -6px rgba(7, 92, 59, 0.4)",
+        "glow-brand-lg": "0 8px 40px -8px rgba(7, 92, 59, 0.45)",
         // Layered, soft "premium SaaS" elevations (Linear/Stripe-style).
         card: "0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06)",
         "card-hover":
           "0 4px 8px -2px rgba(16, 24, 40, 0.04), 0 18px 32px -8px rgba(16, 24, 40, 0.14)",
         lift: "0 2px 4px -2px rgba(16, 24, 40, 0.05), 0 12px 24px -6px rgba(16, 24, 40, 0.1)",
-        dock: "0 8px 40px -4px rgba(56, 22, 10, 0.22), 0 2px 8px -2px rgba(56, 22, 10, 0.12)",
+        dock: "0 8px 40px -4px rgba(4, 40, 25, 0.22), 0 2px 8px -2px rgba(4, 40, 25, 0.12)",
         "ring-inner": "inset 0 1px 0 0 rgba(255, 255, 255, 0.08)",
       },
       keyframes: {

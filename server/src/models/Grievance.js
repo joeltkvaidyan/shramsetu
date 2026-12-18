@@ -67,6 +67,17 @@ const GrievanceSchema = new Schema(
 
     resolved_at: { type: Date, default: null },
 
+    // Outcome, from the worker's side. A labour office marks a complaint
+    // `resolved`; only the worker can say the problem is actually fixed. These
+    // fields keep that difference visible instead of collapsing it into one
+    // status: `resolution_confirmed_at` is the worker's own confirmation, and
+    // a complaint sent back goes to `under_review` with the reason in the
+    // timeline. The government funnel counts both, so a "resolved" figure is
+    // never presented as an outcome figure.
+    resolution_confirmed_at: { type: Date, default: null },
+    reopened_at: { type: Date, default: null },
+    reopen_count: { type: Number, default: 0 },
+
     worker_rating: { type: Number, min: 1, max: 5, default: null },
     worker_feedback: { type: String, default: null },
     feedback_at: { type: Date, default: null },
@@ -143,6 +154,9 @@ GrievanceSchema.methods.toJSON = function () {
     created_at: this.createdAt,
     updated_at: this.updatedAt,
     resolved_at: this.resolved_at,
+    resolution_confirmed_at: this.resolution_confirmed_at ?? null,
+    reopened_at: this.reopened_at ?? null,
+    reopen_count: this.reopen_count ?? 0,
     worker_rating: this.worker_rating,
     worker_feedback: this.worker_feedback,
     feedback_at: this.feedback_at,

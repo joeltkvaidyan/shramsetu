@@ -63,6 +63,14 @@ const AuditLogSchema = new Schema(
     ip_address: String,
     success: { type: Boolean, default: true },
     failure_reason: String,
+    // Tamper-evidence: each entry commits to the one before it. Recomputing
+    // the chain (scripts/verify-audit-chain.js) shows whether any historical
+    // row was edited or removed in place. This is a hash CHAIN, not an
+    // external anchor: someone with full database write access can rewrite the
+    // whole chain. It detects quiet edits, which is the realistic threat from
+    // an insider, and it is honest about not proving anything to a third party.
+    prev_hash: { type: String, default: "genesis" },
+    entry_hash: { type: String, default: null },
   },
   { timestamps: true, collection: "audit_logs" }
 );

@@ -10,6 +10,13 @@ import {
   DISPUTABLE_STATUSES,
 } from "../models/Engagement.js";
 import { authenticate, requireEmployer, requireWorker, audit } from "../middleware/auth.js";
+import { notifyWorker } from "../utils/notify.js";
+import {
+  dayBounds,
+  parseWorkDate,
+  paymentStatusFor,
+  recordWorkedInWageDiary,
+} from "../services/engagementDiary.js";
 
 const router = Router();
 
@@ -24,25 +31,6 @@ const cleanText = (v, max) => {
   return s ? s.slice(0, max) : null;
 };
 
-/** UTC calendar day → [start, end), the same convention WageEntry uses. */
-function dayBounds(workDate) {
-  const start = new Date(workDate);
-  return { start, end: new Date(start.getTime() + 86_400_000) };
-}
-
-function parseWorkDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return null;
-  const t = Date.parse(`${value}T00:00:00.000Z`);
-  return Number.isNaN(t) ? null : new Date(t);
-}
-
-/** paid / partial / unpaid from money alone — never from a client field. */
-function paymentStatusFor(paidAmount, agreedAmount) {
-  const paid = Number(paidAmount) || 0;
-  const agreed = Number(agreedAmount) || 0;
-  if (paid <= 0) return "unpaid";
-  return paid >= agreed ? "paid" : "partial";
-}
 
 /**
  * Validate the offer terms. `hours` and `units` are the measured quantity for
@@ -95,74 +83,6 @@ function respond(res, code, engagement, wageEntry = null, extra = {}) {
   });
 }
 
-/**
- * Write the employer's confirmation into the worker's wage diary.
- *
- * Three cases, and the difference matters:
- *
- *  1. No entry for that day → create one, already employer-confirmed.
- *  2. An entry the worker self-reported → upgrade it in place. The employer's
- *     agreed figure replaces the self-reported amount because it is the figure
- *     both sides confirmed; money already recorded as RECEIVED is never
- *     reduced. Provenance becomes "mutual".
- *  3. An entry already marked fully paid → the paid-day lock wins. Provenance is
- *     attached and nothing else is touched: a settled day does not get its
- *     amounts rewritten by a later confirmation.
- *
- * Returns { conflict: true } when the day already belongs to a DIFFERENT
- * engagement. WageEntry is unique per (worker, day), so one employer's
- * confirmation cannot silently hijack another's record — the caller refuses.
- */
-async function recordWorkedInWageDiary(engagement, now) {
-  const expected = engagement.expectedAmount();
-  const { start, end } = dayBounds(engagement.work_date);
-
-  const existing = await WageEntry.findOne({
-    worker_id: engagement.worker_id,
-    work_date: { $gte: start, $lt: end },
-  });
-
-  if (
-    existing &&
-    existing.engagement_id &&
-    String(existing.engagement_id) !== String(engagement._id)
-  ) {
-    return { conflict: true };
-  }
-
-  if (existing) {
-    const wasPaid = existing.payment_status === "paid";
-
-    existing.engagement_id = engagement._id;
-    existing.employer_account_id = engagement.employer_account_id;
-    existing.confirmed_at = now;
-    existing.source = "mutual"; // worker reported it; the employer now confirms it
-
-    if (!wasPaid) {
-      existing.employer_name = engagement.employer_name;
-      existing.agreed_amount = expected;
-      existing.payment_status = paymentStatusFor(existing.paid_amount, existing.agreed_amount);
-    }
-
-    await existing.save();
-    return { entry: existing, locked: wasPaid };
-  }
-
-  const created = await WageEntry.create({
-    worker_id: engagement.worker_id,
-    work_date: engagement.work_date,
-    employer_name: engagement.employer_name,
-    agreed_amount: expected,
-    paid_amount: 0,
-    payment_status: "unpaid",
-    engagement_id: engagement._id,
-    employer_account_id: engagement.employer_account_id,
-    source: "employer_confirmed",
-    confirmed_at: now,
-  });
-
-  return { entry: created, created: true };
-}
 
 /**
  * Mirror the payment into the wage diary. The paid-day lock is respected the
@@ -241,6 +161,20 @@ router.post("/", authenticate, requireEmployer, async (req, res) => {
       resourceId: String(engagement._id),
       ip: req.ip,
       success: true,
+    });
+
+    // A shift offer is time-sensitive: the worker should hear about it without
+    // opening the app, so it also goes out by SMS when the deployment allows.
+    await notifyWorker({
+      workerId: worker._id,
+      title: "A new work day was offered to you",
+      body: `${engagement.employer_name} recorded an offer for ${new Date(workDate)
+        .toISOString()
+        .slice(0, 10)}. Open My work to accept it.`,
+      priority: "high",
+      department: "work",
+      event: "engagement.offered",
+      sms: true,
     });
 
     respond(res, 201, engagement);

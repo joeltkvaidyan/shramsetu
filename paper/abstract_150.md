@@ -1,0 +1,5 @@
+# 150-word abstract for *Information Development*
+
+e-Shram has more than 31.78 crore registrations, yet many registered workers cannot claim the benefits those registrations imply. This paper presents ShramSetu, a multilingual access layer for interstate migrant workers in Kerala. It combines a verification-gated retrieval-augmented generation assistant in six Indian languages with an evidence toolkit: a wage diary that pre-fills unpaid-wage claims, an encrypted document wallet, a QR identity card, a verified service directory, and jurisdiction-scoped government workflows. The corpus uses an 80-entry source registry, excludes superseded law, bans 13 unsupported claims, and applies a 0.45 similarity gate to refuse off-topic or injected questions before generation. Retrieval reached hit@1 of 92% and hit@3 of 96% on 49 factual questions, with 12/13 off-topic or injection questions refused at retrieval and 10/10 refused end-to-end. It also reports what the evaluation cannot show: no field deployment, no worker outcome data, and no live government integration.
+
+**Word count:** 144 words (excluding the heading).

@@ -52,7 +52,7 @@ export function BottomNav() {
       data-testid="bottom-nav"
       /* A dock flush with the bottom edge, not a floating pill: the pill covered
          the last row of every list, and a sticky summary bar had nowhere to sit. */
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface safe-area-bottom"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface safe-area-bottom lg:hidden"
     >
       <div className="mx-auto max-w-md">
         <div className="flex justify-around">

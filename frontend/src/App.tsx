@@ -8,6 +8,7 @@ import { OfflineBanner } from "./components/OfflineBanner";
 // spinner while a chunk downloaded. The whole app is one bundle now: navigation
 // renders the page immediately, and only a guarded route — which must wait for
 // the server to say who you are — shows a skeleton for that round trip.
+import LandingPage from "./pages/LandingPage";
 import LanguageSelectPage from "./pages/LanguageSelectPage";
 import StakeholderSelectPage from "./pages/StakeholderSelectPage";
 import WorkerLoginPage from "./pages/WorkerLoginPage";
@@ -20,6 +21,7 @@ import GrievanceListPage from "./pages/GrievanceListPage";
 import GrievanceFormPage from "./pages/GrievanceFormPage";
 import GrievanceDetailPage from "./pages/GrievanceDetailPage";
 import WageLogPage from "./pages/WageLogPage";
+import WageEvidencePage from "./pages/WageEvidencePage";
 import GovernmentLoginPage from "./pages/GovernmentLoginPage";
 import NotificationInboxPage from "./pages/NotificationInboxPage";
 import GovernmentDashboardPage from "./pages/GovernmentDashboardPage";
@@ -30,12 +32,14 @@ import EmployersPage from "./pages/EmployersPage";
 import AccountRecoveryPage from "./pages/AccountRecoveryPage";
 import EmployerLoginPage from "./pages/EmployerLoginPage";
 import EmployerRegisterPage from "./pages/EmployerRegisterPage";
+import EmployerPasswordResetPage from "./pages/EmployerPasswordResetPage";
 import EmployerDashboardPage from "./pages/EmployerDashboardPage";
 import CitizenLoginPage from "./pages/CitizenLoginPage";
 import CitizenDashboardPage from "./pages/CitizenDashboardPage";
 import WorkerRequestsPage from "./pages/WorkerRequestsPage";
 import WorkerIdCardPage from "./pages/WorkerIdCardPage";
 import VerifyWorkerPage from "./pages/VerifyWorkerPage";
+import WhatCanIClaimPage from "./pages/WhatCanIClaimPage";
 
 export default function App() {
   return (
@@ -45,7 +49,7 @@ export default function App() {
       <OfflineBanner />
       <Routes>
         {/* Public routes */}
-        <Route path="/" element={<LanguageSelectPage />} />
+        <Route path="/" element={<LandingPage />} />
         <Route path="/language" element={<LanguageSelectPage />} />
         <Route path="/roles" element={<StakeholderSelectPage />} />
         {/* Public on purpose: the QR on a printed worker card is scanned by
@@ -93,6 +97,14 @@ export default function App() {
           element={
             <RoleRoute role="worker">
               <WageLogPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/worker/wages/evidence"
+          element={
+            <RoleRoute role="worker">
+              <WageEvidencePage />
             </RoleRoute>
           }
         />
@@ -145,6 +157,14 @@ export default function App() {
           }
         />
         <Route
+          path="/worker/what-can-i-claim"
+          element={
+            <RoleRoute role="worker">
+              <WhatCanIClaimPage />
+            </RoleRoute>
+          }
+        />
+        <Route
           path="/worker/scam-checker"
           element={
             <RoleRoute role="worker">
@@ -182,6 +202,7 @@ export default function App() {
           here is not bounced by a forgotten client flag. */}
         <Route path="/employer/login" element={<EmployerLoginPage />} />
         <Route path="/employer/register" element={<EmployerRegisterPage />} />
+        <Route path="/employer/reset" element={<EmployerPasswordResetPage />} />
         <Route
           path="/employer/dashboard"
           element={

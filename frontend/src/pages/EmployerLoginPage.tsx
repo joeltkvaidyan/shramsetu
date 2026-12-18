@@ -10,7 +10,7 @@ import {
   Phone,
   UserPlus,
 } from "lucide-react";
-import { Screen } from "../components/Screen";
+import { AuthShell } from "../components/layout/AuthShell";
 import { api, apiErrorDetail } from "../api/client";
 import { declareSession } from "../api/session";
 import { Card } from "../components/ui/Card";
@@ -66,7 +66,9 @@ export default function EmployerLoginPage() {
       if (mode === "password") {
         const res = await api.post<EmployerResponse>("/auth/employer/login", {
           mobile_number: mobile,
-          password,
+          // A credential copied out of a chat or document often carries a
+          // trailing newline/space; trimming keeps it from being rejected.
+          password: password.trim(),
         });
         return finishLogin(res.data);
       }
@@ -97,7 +99,7 @@ export default function EmployerLoginPage() {
   };
 
   return (
-    <Screen title="Employer" onBack={true}>
+    <AuthShell title="Employer Login" subtitle="Find workers, see their number and call them about work">
       <div className="max-w-md mx-auto">
         <div className="flex flex-col items-center text-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-500 to-blue-600 flex items-center justify-center shadow-lg shadow-brand-600/25 mb-4">
@@ -243,7 +245,17 @@ export default function EmployerLoginPage() {
           </form>
         </Card>
 
-        <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-4">
+        <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-3">
+          <button
+            type="button"
+            onClick={() => navigate("/employer/reset")}
+            className="text-brand-600 dark:text-brand-400 font-semibold"
+          >
+            Forgot your password?
+          </button>
+        </p>
+
+        <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-2">
           New here?{" "}
           <button
             type="button"
@@ -262,6 +274,6 @@ export default function EmployerLoginPage() {
           </p>
         )}
       </div>
-    </Screen>
+    </AuthShell>
   );
 }

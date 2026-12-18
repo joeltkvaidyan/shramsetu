@@ -85,6 +85,19 @@ export interface DashboardStats {
     created_at: string | null;
   }>;
   workers_by_state: Record<string, number>;
+  /** New worker registrations per month for the last six months (scope-filtered). */
+  monthly_registrations?: Array<{ month: string; count: number }>;
+  /** Registered → informed → filed → closed → worker-confirmed, for this scope. */
+  funnel?: {
+    registered_workers: number;
+    workers_asked_assistant: number;
+    grievances_filed: number;
+    resolved_by_office: number;
+    worker_confirmed: number;
+    reopened_by_worker: number;
+    resolved_awaiting_worker: number;
+    median_resolution_days: number | null;
+  };
 }
 
 export async function govGetStats(): Promise<DashboardStats> {
@@ -186,6 +199,39 @@ export interface EscalationsResponse {
  */
 export async function govGetEscalations(): Promise<EscalationsResponse> {
   const { data } = await govApi.get(`/government/escalations`);
+  return data;
+}
+
+// ── Establishment patterns ──────────────────────────────────────────
+//
+// Complaints grouped by the employer name workers typed. This is a count of
+// complaints, never a finding or a score: names are free text, so a match can
+// be wrong in either direction. The server sends the notice that must be shown
+// next to the list.
+
+export interface EstablishmentPattern {
+  establishment: string;
+  /** Raw spellings that were merged under the same normalised name. */
+  spellings_merged: string[];
+  complaints: number;
+  open: number;
+  districts: string[];
+  categories: Record<string, number>;
+  last_filed_at: string | null;
+}
+
+export interface EstablishmentPatternsResponse {
+  min_complaints: number;
+  patterns: EstablishmentPattern[];
+  notice: string;
+}
+
+export async function govGetEstablishmentPatterns(
+  min = 2,
+): Promise<EstablishmentPatternsResponse> {
+  const { data } = await govApi.get(`/government/establishment-patterns`, {
+    params: { min },
+  });
   return data;
 }
 

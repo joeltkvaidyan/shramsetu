@@ -1,7 +1,9 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import mongoose from "mongoose";
 import { config } from "./config.js";
+import { readinessPayload } from "./utils/health.js";
 import { apiLimiter } from "./middleware/rateLimit.js";
 import authRoutes from "./routes/auth.js";
 import grievanceRoutes from "./routes/grievances.js";
@@ -22,6 +24,7 @@ import wageSlipRoutes from "./routes/wageSlips.js";
 import recordRoutes from "./routes/records.js";
 import idCardRoutes from "./routes/idCard.js";
 import insuranceRoutes from "./routes/insurance.js";
+import accountRoutes from "./routes/account.js";
 
 /**
  * The Express app, separated from bootstrap (DB connect + listen) so the
@@ -52,7 +55,17 @@ app.use(
 // General API limiter (auth endpoints add their own stricter limits).
 app.use("/api", apiLimiter);
 
+// Liveness: the process is up. Deliberately independent of MongoDB — a probe
+// that restarts the API because the database blinked loses in-flight work.
 app.get("/health", (req, res) => res.json({ status: "ok", service: "shramsetu-server" }));
+
+// Readiness: can this instance serve requests? 503 while Mongo is connecting
+// or disconnected, so a load balancer does not route traffic into failing
+// queries. Both probes are unauthenticated by design (a probe has no session).
+app.get("/health/ready", (req, res) => {
+  const payload = readinessPayload(mongoose.connection.readyState, process.uptime());
+  res.status(payload.status === "ready" ? 200 : 503).json(payload);
+});
 
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/grievances", grievanceRoutes);
@@ -73,6 +86,7 @@ app.use("/api/v1/wage-slips", wageSlipRoutes);
 app.use("/api/v1/records", recordRoutes);
 app.use("/api/v1/id-card", idCardRoutes);
 app.use("/api/v1/insurance", insuranceRoutes);
+app.use("/api/v1/account", accountRoutes);
 
 // 404 for unknown API routes
 app.use("/api", (req, res) => res.status(404).json({ detail: "Not found" }));

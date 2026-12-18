@@ -82,6 +82,12 @@ export default function DocumentWalletPage() {
   const [deleteDoc, setDeleteDoc] = useState<DocumentItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Filters. The backend stores a display name, not a document type, so the
+  // category is inferred from the name the worker chose. The second filter is
+  // the real offline-copy state, not an invented verification status.
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [availabilityFilter, setAvailabilityFilter] = useState<string>("all");
+
   const updateCachedIds = useCallback(async () => {
     try {
       const ids = await cacheIds();
@@ -574,13 +580,63 @@ export default function DocumentWalletPage() {
         </div>
 
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+          <h2 className="text-sm font-semibold text-ink-muted uppercase tracking-wide">
             {t("documents.myDocuments")}
           </h2>
           <Badge tone="brand" dot>
             {t("documents.pinProtected", "PIN-protected")}
           </Badge>
         </div>
+
+        {!loading && !loadError && documents.length > 0 && (
+          <div className="mb-4 space-y-2">
+            <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Document category">
+              {[
+                { key: "all", label: "All" },
+                { key: "aadhaar", label: "Aadhaar" },
+                { key: "job_card", label: "Job Card" },
+                { key: "bank", label: "Bank Passbook" },
+                { key: "health", label: "Health Card" },
+                { key: "other", label: "Other" },
+              ].map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() => setCategoryFilter(c.key)}
+                  aria-pressed={categoryFilter === c.key}
+                  className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                    categoryFilter === c.key
+                      ? "border-brand-600 bg-brand-600 text-white"
+                      : "border-line bg-surface-raised text-ink-secondary hover:border-brand-300"
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2" role="group" aria-label="Document availability">
+              {[
+                { key: "all", label: "All documents" },
+                { key: "offline", label: "Saved offline" },
+                { key: "online", label: "Online only" },
+              ].map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setAvailabilityFilter(f.key)}
+                  aria-pressed={availabilityFilter === f.key}
+                  className={`flex-1 min-h-tap rounded-xl border px-3 text-xs font-semibold transition ${
+                    availabilityFilter === f.key
+                      ? "border-brand-600 bg-brand-50 text-brand-700"
+                      : "border-line bg-surface-raised text-ink-secondary"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <SkeletonList rows={3} />
@@ -612,28 +668,59 @@ export default function DocumentWalletPage() {
               </Button>
             }
           />
-        ) : (
-          <div className="space-y-3 pb-10">
-            {documents.map((doc) => (
-              <DocumentCard
-                key={doc.id}
-                doc={doc}
-                isCached={cachedIds.has(doc.id)}
-                isCaching={caching === doc.id}
-                onDownload={handleDownload}
-                onCache={handleCacheForOffline}
-                onRemoveCache={handleRemoveFromCache}
-                onViewCached={handleViewCached}
-                onRename={(d) => {
-                  setRenameDoc(d);
-                  setRenameValue(d.display_name);
-                }}
-                onDelete={setDeleteDoc}
-                t={t}
+        ) : (() => {
+          const filtered = documents.filter((doc) => {
+            if (categoryFilter !== "all" && docCategory(doc.display_name) !== categoryFilter) {
+              return false;
+            }
+            if (availabilityFilter === "offline" && !cachedIds.has(doc.id)) return false;
+            if (availabilityFilter === "online" && cachedIds.has(doc.id)) return false;
+            return true;
+          });
+          if (filtered.length === 0) {
+            return (
+              <EmptyState
+                icon={FileText}
+                title={t("documents.noDocuments")}
+                description="No documents match these filters. Try another category."
+                action={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setCategoryFilter("all");
+                      setAvailabilityFilter("all");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                }
               />
-            ))}
-          </div>
-        )}
+            );
+          }
+          return (
+            <div className="grid gap-3 pb-10 sm:grid-cols-2">
+              {filtered.map((doc) => (
+                <DocumentCard
+                  key={doc.id}
+                  doc={doc}
+                  isCached={cachedIds.has(doc.id)}
+                  isCaching={caching === doc.id}
+                  onDownload={handleDownload}
+                  onCache={handleCacheForOffline}
+                  onRemoveCache={handleRemoveFromCache}
+                  onViewCached={handleViewCached}
+                  onRename={(d) => {
+                    setRenameDoc(d);
+                    setRenameValue(d.display_name);
+                  }}
+                  onDelete={setDeleteDoc}
+                  t={t}
+                />
+              ))}
+            </div>
+          );
+        })()}
       </Screen>
 
       {/* Rename dialog */}
@@ -796,6 +883,16 @@ function DocumentCard({
       </div>
     </Card>
   );
+}
+
+/** Group a document by the words in its chosen name (no server-side type exists). */
+function docCategory(name: string): string {
+  const n = name.toLowerCase();
+  if (/aadhaar|aadhar|uidai/.test(n)) return "aadhaar";
+  if (/job\s*card|mgnrega|nrega/.test(n)) return "job_card";
+  if (/bank|passbook|account|ifsc/.test(n)) return "bank";
+  if (/health|ayushman|insurance|medical/.test(n)) return "health";
+  return "other";
 }
 
 // ── Offline cache helper ──────────────────────────────────────────────

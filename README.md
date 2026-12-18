@@ -34,6 +34,23 @@ honestly-scoped AAWAZ explainer (status uncertain, enrolment reported closed
 
 Supported languages: **English, Hindi, Bengali, Telugu, Tamil, Malayalam**.
 
+## Interface
+
+The public homepage (`/`) is a redesigned landing page with the ShramSetu
+brand mark, hero imagery (`frontend/public/images/`), service highlights,
+scheme and help sections, language selector and links to the existing role
+picker. Signed-in workers get a shared forest-green sidebar shell
+(`frontend/src/components/layout/AppShell.tsx`, desktop and tablet) plus the
+existing bottom dock on mobile; the worker dashboard adds a Digital Worker ID
+card, quick services, recent activity and an AI assistant card. Login screens
+share a two-column `AuthShell`. The government console keeps every existing
+tab and adds a desktop sidebar and a real monthly worker-registration chart
+(`monthly_registrations` from `GET /government/dashboard/stats`).
+
+Colours follow the design tokens in `frontend/src/design/tokens.css`:
+primary `#075C3B`, emerald `#128653`, muted gold `#D9A441`, warm off-white
+`#F8FAF6`, white cards, charcoal text. The contrast gate checks these tokens.
+
 ## Architecture (polyglot microservices)
 
 ```
@@ -125,8 +142,8 @@ npm run dev
 
 # 2) AI service → http://127.0.0.1:8100   (first /ask or /speak downloads models)
 cd ai-service
-  # Windows
-#   venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8100          # macOS/Linux .\venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8100
+  #   venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8100   # macOS/Linux
+#   .\venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8100   # Windows
 
 # 3) Frontend → http://localhost:5173
 #    (vite.config.ts sets port 5173. It serves HTTPS instead when a dev
@@ -138,7 +155,7 @@ npm run dev
 ```
 
 `server/.env` and `ai-service/.env` hold dev values (see the matching
-`.env.example` files). Both services need `AI_INTERNAL_KEY` (same rando./venv/Scripts/python.exe -m uvicorn main:app --host 127.0.0.1 --port 8100 m
+`.env.example` files). Both services need `AI_INTERNAL_KEY` (the same random
 value in both files) — the AI service rejects unauthenticated requests.
 On boot the server auto-creates the bootstrap admin **create-only** (never
 resets its password) and, when `SEED_DEMO_DATA=true` (dev default), seeds
@@ -160,14 +177,18 @@ production database created by this code.
 
 | Suite | Command | Covers |
 |---|---|---|
-| Server unit/security | `cd server && npm test` | 329 tests: scoping, ownership, upload crypto, document-wallet PIN (scrypt, lockout, wallet tokens), cookie sessions (httpOnly, CSRF, refresh rotation/reuse, logout revocation, one role probe, idempotent grievance/wage submissions), rate limits, trust proxy, auth hardening, wage parity (incl. paid-day lock), superadmin officials monitoring, employer acceptance gate, job posting and applicant consent-reveal, citizen service requests, engagement loop (offer → accept → confirm shift → payment) with its transition and diary rules, insurance records (expiry-derived status, masking, jurisdiction-scoped verification, one warning per policy, CSV scope), SLA escalation (one rung per sweep, no duplicate escalation, grace window, scoped overdue view) |
-| Frontend unit/component | `cd frontend && npm test` | 184 tests: idempotency keys (retry reuses, success resets), offline queue replay decisions, session module (CSRF echo, single silent refresh, one role probe, no token storage), role guard states, wallet unlock/idle-lock behaviour, offline-cache AES-GCM round trip and LRU, auth-gate routing, status badge a11y, i18n bundle parity |
+| Server unit/security | `cd server && npm test` | 393 tests: scoping, ownership, upload crypto, document-wallet PIN (scrypt, lockout, wallet tokens), cookie sessions (httpOnly, CSRF, refresh rotation/reuse, logout revocation, one role probe, idempotent grievance/wage submissions), rate limits, trust proxy, auth hardening, wage parity (incl. paid-day lock), superadmin officials monitoring, employer acceptance gate, job posting and applicant consent-reveal, citizen service requests, engagement loop (offer → accept → confirm shift → payment) with its transition and diary rules, insurance records (expiry-derived status, masking, jurisdiction-scoped verification, one warning per policy, CSV scope), SLA escalation (one rung per sweep, no duplicate escalation, grace window, scoped overdue view), notification fan-out and its SMS opt-in, SMS budget, DPDP consent/export/erasure, audit hash chain, establishment patterns, batch muster confirm |
+| Frontend unit/component | `cd frontend && npm test` | 190 tests: idempotency keys (retry reuses, success resets), offline queue replay decisions, session module (CSRF echo, single silent refresh, one role probe, no token storage), role guard states, wallet unlock/idle-lock behaviour, offline-cache AES-GCM round trip and LRU, auth-gate routing, status badge a11y, i18n bundle parity |
 | AI service | `cd ai-service && venv/Scripts/python -m pytest` | 92 tests: corpus integrity, loader, RAG contract, PII, prompt injection, cold-start readiness, STT transcribe regression |
 | End-to-end checks | `cd server && npm run verify` | 34 live checks across both services (incl. wage round trip, paid-day lock, SOS route removed, officials monitoring). Expects the seeded demo dataset — after registering test workers run `npm run demo:reset` or the seed-count checks fail. A check that needs an external provider we have no working key for prints `SKIP` with the reason instead of silently disappearing, and is never counted as a pass |
 | RAG eval harness | `venv/Scripts/python eval/run_eval.py` | hit@1/hit@3, retrieval refusals, per-language → `eval/RESULTS.md` |
 
 All four run in CI on every push (`.github/workflows/ci.yml`): server tests,
 AI-service tests, frontend typecheck + tests + build, and a dependency audit.
+A separate `compose-boot` job starts MongoDB and the API with docker compose,
+waits for `/health/ready`, runs `server/scripts/e2e-smoke.mjs` and verifies the
+audit hash chain. It boots only those two services: the AI container downloads
+multi-GB models and cannot run inside a CI job.
 
 ### Wage slips (Form V) and the muster roll (Form IX)
 
@@ -328,8 +349,31 @@ cmd //c "npm run test:direct"                    # or hand it to cmd
 ```
 
 All three forms exit non-zero when a test fails; `test:direct` does not swallow
-the status. Confirmed counts at the time of writing: **server 120/120**,
-**frontend 61/61**.
+the status. Confirmed counts at the time of writing: **server 393/393**,
+**frontend 190/190**.
+
+### Privacy rights, retention and the audit chain
+
+- **DPDP requests are self-service** under `/api/v1/account`: `GET /consent`,
+  `POST /consent/ai/grant|withdraw`, `GET /export` (a JSON copy of the worker's
+  own data) and `POST /erasure`. Erasure is anonymisation, not deletion: the
+  worker's free text and evidence are removed, and the complaint/engagement
+  records stay as shells so an officer's audit trail is not silently rewritten.
+  Withdrawing AI consent makes `/chat/ask`, `/chat/speak` and `/chat/transcribe`
+  answer **403 `ai_consent_withdrawn`** server-side; the UI hides the controls as
+  well, but the server is the enforcement point.
+- **Retention:** `node server/scripts/purge-retention.js` removes expired
+  retention rows. It is a script, not a scheduler — a deployment must run it on
+  a timer.
+- **Audit hash chain:** every audit row carries `prev_hash`/`entry_hash`, and
+  `GET /api/v1/government/audit-chain` (superadmin) verifies the chain;
+  `node server/scripts/verify-audit-chain.js` does the same from a shell. The
+  chain lives in the same database, so it detects edits made through the app or
+  a careless script, but it is not anchored to an external system.
+- **Backups:** `server/scripts/backup-mongo.sh` and `restore-mongo.sh` are real
+  `mongodump`/`mongorestore` wrappers. They were written here and not run
+  against Docker (Docker is not installed on this machine), so treat the restore
+  drill as unverified until you run it once.
 
 ## Production notes (honest scope)
 
@@ -339,10 +383,35 @@ set, `BOOTSTRAP_ADMIN_PASSWORD` is changed from the default,
 `OTP_ECHO_ENABLED=false`, `SEED_DEMO_DATA=false`, `DOC_MASTER_KEY` is set
 and `MONGODB_URI` is not the in-memory instance.
 
+OTP delivery is the one door into an account, so it is wired to real gateways:
+`SMS_PROVIDER=msg91|twilio|webhook|terminal` (`server/src/services/smsAdapter.js`).
+A gateway failure removes the OTP row and answers **502 "Could not send OTP"**,
+so a worker is never told a code is coming when it is not. Production refuses to
+boot with `SMS_PROVIDER=terminal` unless `SMS_ALLOW_TERMINAL=true` is set
+deliberately for a demonstration where no worker signs in by OTP.
+
+`docker-compose.yml` ships that demonstration opt-in as its default, so a fresh
+clone boots instead of refusing to start; the server logs a warning on every
+boot while terminal delivery is in effect. A deployment real workers sign in to
+sets a gateway provider and `SMS_ALLOW_TERMINAL=false`.
+
+The API exposes `/health` (liveness, never touches MongoDB) and `/health/ready`
+(503 until the DB connection is up), and closes the listener then the Mongo
+connection on SIGTERM so a deploy does not cut a wage entry or grievance
+mid-write.
+
+Status-change SMS is **opt-in** (`SMS_NOTIFY_EVENTS=true`) and separate from
+OTP. In-app notifications are always written; the SMS copy is fire-and-forget and
+never fails the action that caused it. MSG91 free-text SMS needs
+`MSG91_NOTIFY_TEMPLATE_ID` (a Flow template); without it the sender reports
+"unsupported" instead of silently dropping the message. Spend is capped per day
+by `SMS_DAILY_BUDGET` and `SMS_PER_RECIPIENT_DAILY_BUDGET`; the counters live in
+process memory, so a multi-instance deployment needs a shared store.
+
 Still needed for a real deployment:
-- A real SMS gateway for OTP delivery (the terminal printer in
-  `server/src/routes/auth.js` must be replaced), and real HTTPS/TLS
-  termination.
+- Gateway credentials (`MSG91_AUTH_KEY` + `MSG91_TEMPLATE_ID`, or Twilio, or a
+  `SMS_WEBHOOK_URL`) and real HTTPS/TLS termination. No gateway credentials were
+  available while building this, so real delivery is untested.
 - Object storage with server-side encryption for uploads if running multi-node.
 - The AI service needs a free Groq API key (console.groq.com) for grounded
   LLM answers; retrieval and honest refusals still work without it.
@@ -377,7 +446,7 @@ docker compose up -d
 # 3. Confirm every service is healthy before serving traffic.
 docker compose ps          # every service "healthy" (not "starting" or "unhealthy")
 curl -s http://localhost:8100/health/ready      # ai-service: true when warm
-curl -s http://localhost:8000/health            # server: 200 {status:"ok"}
+curl -s http://localhost:8000/health/ready      # server: 200 {status:"ready"}
 wget -qO- http://localhost/                     # frontend: index.html (SPA)
 
 # 4. Load a demo worker, verify the proxy chain is live.

@@ -333,8 +333,8 @@ export default function ChatbotPage() {
         </div>
 
         {/* Voice-or-type composer â€” lifted above the floating nav dock */}
-        <div className="fixed bottom-24 left-0 right-0 bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-xl px-4 py-3 border-t border-gray-200/70 dark:border-gray-700/60">
-          <div className="max-w-md mx-auto">
+        <div className="fixed bottom-24 left-0 right-0 z-10 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur-xl lg:bottom-0 lg:left-64">
+          <div className="mx-auto max-w-3xl lg:max-w-4xl">
             {voiceError && (
               <p
                 className="text-red-500 text-xs mb-2 flex items-center gap-1"

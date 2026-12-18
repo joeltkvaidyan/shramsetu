@@ -11,6 +11,7 @@ import {
   clearSessionCookies,
   csrfValid,
   readCookie,
+  revokeAllForUser,
   revokeSession,
   rotateSession,
   startSession,
@@ -695,6 +696,72 @@ router.post("/employer/login", workerLoginLimiter, async (req, res) => {
   } catch (err) {
     console.error("[auth/employer/login]", err);
     res.status(500).json({ detail: "Login failed. Please try again." });
+  }
+});
+
+// ── Employer: self-service password reset ───────────────────────────────
+// An employer who forgot the password had no way back in: OTP login starts a
+// session but never lets them choose a new password. The OTP sent to the
+// account's own mobile is the proof of ownership, so no recovery key is needed
+// (that key may itself be long lost).
+//
+// Step 1 asks for the code. The answer is identical whether or not an employer
+// account exists for the number, so this endpoint cannot be used to enumerate
+// accounts, and the code is only ever minted for a real active employer.
+router.post("/employer/password-reset/request", otpRequestLimiter, async (req, res) => {
+  try {
+    const mobile = String(req.body?.mobile_number || "").replace(/\D/g, "");
+    if (!MOBILE_RE.test(mobile)) {
+      return res.status(422).json({ detail: "Enter a valid 10-digit Indian mobile number" });
+    }
+    const employer = await User.findOne({ role: "employer", mobile_number: mobile, is_active: true });
+    // `wait` from the resend cooldown is deliberately swallowed: a 429 only for
+    // real accounts would leak which numbers are registered.
+    if (employer) await issueOtp(mobile, "recovery");
+    res.json({ detail: "If that number has an employer account, an OTP is on its way." });
+  } catch (err) {
+    console.error("[auth/employer/password-reset/request]", err);
+    if (otpSendFailed(res, err)) return;
+    res.status(500).json({ detail: "Could not send OTP. Please try again." });
+  }
+});
+
+// Step 2: the code proves the phone, the body carries the new password.
+// Accounts stay disabled/unverified exactly as they were — a reset must not
+// double as a way past the labour-office gate or the verification check.
+router.post("/employer/password-reset/confirm", otpVerifyLimiter, async (req, res) => {
+  try {
+    const mobile = String(req.body?.mobile_number || "").replace(/\D/g, "");
+    const code = String(req.body?.otp || "").replace(/\D/g, "");
+    const newPassword = String(req.body?.new_password || "").trim();
+    if (newPassword.length < 6) {
+      return res.status(422).json({ detail: "New password must be at least 6 characters" });
+    }
+
+    // A wrong/expired code needs no audit row of its own: consumeOtp already
+    // counts the attempt against the code and caps it.
+    const result = await consumeOtp(mobile, code, "recovery");
+    if (!result.ok) return res.status(400).json({ detail: result.reason });
+
+    const employer = await User.findOne({ role: "employer", mobile_number: mobile });
+    if (!employer) return res.status(404).json({ detail: "No employer account for this number." });
+    if (!employer.is_active) return res.status(403).json({ detail: "Account disabled." });
+
+    employer.password_hash = await hashPassword(newPassword);
+    await employer.save();
+    // Someone resetting a forgotten password may be locked out of an account
+    // that another person also holds. Ending every refresh session means the
+    // old device cannot trade its 30-day cookie for a fresh access token; an
+    // access token already minted still expires within its short JWT lifetime.
+    await revokeAllForUser(employer._id, "password_reset");
+    await audit({
+      actorRole: "employer", actorIdentifier: mobile, action: "employer.password.reset",
+      resourceType: "user", resourceId: String(employer._id), ip: req.ip, success: true,
+    });
+    res.json({ detail: "Password updated. You can now log in with your new password." });
+  } catch (err) {
+    console.error("[auth/employer/password-reset/confirm]", err);
+    res.status(500).json({ detail: "Password reset failed. Please try again." });
   }
 });
 

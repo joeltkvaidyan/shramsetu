@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Screen } from "../components/Screen";
@@ -10,7 +10,7 @@ import { useAuth } from "../store/AuthContext";
 import { Avatar } from "../components/ui";
 import { TextSizeControl } from "../components/ui/TextSizeControl";
 import { TextScale, readTextScale } from "../design/textScale";
-import { Sun, Moon, Contrast, LogOut } from "lucide-react";
+import { Sun, Moon, Contrast, LogOut, Download, ShieldCheck, Trash2 } from "lucide-react";
 import { api } from "../api/client";
 
 /** One setting row: heading plus a two-or-three way choice. */
@@ -35,6 +35,81 @@ export default function SettingsPage() {
   const [textScale, setTextScale] = useState<TextScale>(readTextScale);
   const { worker, logout } = useAuth();
   const navigate = useNavigate();
+
+  // ── Privacy controls (DPDP): copy, consent, erasure ─────────────────
+  const [aiConsent, setAiConsent] = useState<boolean | null>(null);
+  const [consentBusy, setConsentBusy] = useState(false);
+  const [privacyBusy, setPrivacyBusy] = useState<null | "download">(null);
+  const [privacyMsg, setPrivacyMsg] = useState<string | null>(null);
+  const [privacyErr, setPrivacyErr] = useState<string | null>(null);
+  const [eraseOpen, setEraseOpen] = useState(false);
+  const [eraseWord, setEraseWord] = useState("");
+  const [eraseBusy, setEraseBusy] = useState(false);
+
+  useEffect(() => {
+    if (!worker) return;
+    api
+      .get<{ ai_processing: boolean }>("/account/consent")
+      .then((res) => setAiConsent(res.data.ai_processing))
+      .catch(() => setAiConsent(null));
+  }, [worker]);
+
+  const clearPrivacyMessages = () => {
+    setPrivacyMsg(null);
+    setPrivacyErr(null);
+  };
+
+  const downloadMyData = async () => {
+    clearPrivacyMessages();
+    setPrivacyBusy("download");
+    try {
+      const res = await api.get("/account/export", { responseType: "blob" });
+      const url = URL.createObjectURL(res.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "shramsetu-my-data.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setPrivacyMsg(t("settings.dataDownloaded"));
+    } catch {
+      setPrivacyErr(t("common.error"));
+    } finally {
+      setPrivacyBusy(null);
+    }
+  };
+
+  const updateAiConsent = async (grant: boolean) => {
+    clearPrivacyMessages();
+    setConsentBusy(true);
+    try {
+      const res = await api.post<{ ai_processing: boolean }>(
+        `/account/consent/ai/${grant ? "grant" : "withdraw"}`,
+      );
+      setAiConsent(res.data.ai_processing);
+      setPrivacyMsg(t("settings.consentUpdated"));
+    } catch {
+      setPrivacyErr(t("common.error"));
+    } finally {
+      setConsentBusy(false);
+    }
+  };
+
+  const eraseAccount = async () => {
+    if (eraseWord.trim() !== "ERASE") return;
+    clearPrivacyMessages();
+    setEraseBusy(true);
+    try {
+      await api.post("/account/erasure", { confirm: "ERASE" });
+      logout();
+      navigate("/", { replace: true });
+    } catch {
+      // The server reports that nothing was removed when it fails; say the same.
+      setPrivacyErr(t("settings.eraseFailed"));
+      setEraseBusy(false);
+    }
+  };
 
   const handleLanguageChange = async (code: string) => {
     i18n.changeLanguage(code);
@@ -139,6 +214,110 @@ export default function SettingsPage() {
             ))}
           </div>
         </SettingsRow>
+
+        {worker && (
+          <SettingsRow label={t("settings.privacy")}>
+            <div className="card space-y-4">
+              <p className="text-sm text-gray-600 dark:text-gray-300">
+                {t("settings.privacyIntro")}
+              </p>
+
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={downloadMyData}
+                  disabled={privacyBusy === "download"}
+                  className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3 text-sm font-medium text-gray-800 dark:text-gray-100 flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  {t("settings.downloadData")}
+                </button>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {t("settings.downloadHint")}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-gray-50 dark:bg-gray-900/50 p-4 space-y-2">
+                <p className="text-sm font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  {t("settings.aiConsent")}
+                </p>
+                <p className="text-sm text-gray-600 dark:text-gray-300">
+                  {aiConsent === null
+                    ? "—"
+                    : aiConsent
+                      ? t("settings.aiOn")
+                      : t("settings.aiOff")}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => updateAiConsent(!aiConsent)}
+                  disabled={consentBusy || aiConsent === null}
+                  className="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                >
+                  {aiConsent ? t("settings.withdrawAi") : t("settings.grantAi")}
+                </button>
+              </div>
+
+              {privacyMsg && <p className="text-sm text-green-700 dark:text-green-400">{privacyMsg}</p>}
+              {privacyErr && (
+                <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                  {privacyErr}
+                </p>
+              )}
+
+              {!eraseOpen ? (
+                <button
+                  type="button"
+                  onClick={() => setEraseOpen(true)}
+                  className="text-sm font-semibold text-red-600 dark:text-red-400 underline underline-offset-2"
+                >
+                  {t("settings.eraseAccount")}
+                </button>
+              ) : (
+                <div className="rounded-xl border-2 border-red-200 dark:border-red-900 p-4 space-y-3">
+                  <p className="text-sm text-red-700 dark:text-red-300">
+                    {t("settings.eraseWarning")}
+                  </p>
+                  <label
+                    htmlFor="erase-confirm"
+                    className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {t("settings.eraseConfirmLabel")}
+                  </label>
+                  <input
+                    id="erase-confirm"
+                    className="input-field"
+                    value={eraseWord}
+                    onChange={(e) => setEraseWord(e.target.value)}
+                    autoComplete="off"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={eraseAccount}
+                      disabled={eraseBusy || eraseWord.trim() !== "ERASE"}
+                      className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white flex items-center gap-2 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      {eraseBusy ? t("settings.erasing") : t("settings.eraseButton")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEraseOpen(false);
+                        setEraseWord("");
+                      }}
+                      className="rounded-xl border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm font-medium"
+                    >
+                      {t("common.cancel")}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </SettingsRow>
+        )}
 
         <button
           onClick={handleLogout}

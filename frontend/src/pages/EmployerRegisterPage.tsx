@@ -64,7 +64,7 @@ export default function EmployerRegisterPage() {
       const res = await api.post<RegisterResponse>("/auth/employer/register", {
         full_name: fullName.trim(),
         mobile_number: mobile,
-        password,
+        password: password.trim(),
         business_name: businessName.trim() || undefined,
         business_state: businessState.trim() || undefined,
         business_district: businessDistrict.trim() || undefined,

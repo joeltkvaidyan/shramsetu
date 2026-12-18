@@ -7,6 +7,8 @@ import { Button, Card, Badge } from "../components/ui";
 import { InsurancePanel } from "../components/InsurancePanel";
 import { api, apiErrorMessage } from "../api/client";
 import { getMyInsurance, type OwnInsurance } from "../api/insuranceClient";
+import { useAuth } from "../store/AuthContext";
+import { cacheIdCard, getCachedIdCard } from "../services/offlineStorage";
 
 /**
  * Printable worker identity card.
@@ -124,6 +126,9 @@ export default function WorkerIdCardPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
+  const [offlineAt, setOfflineAt] = useState<number | null>(null);
+  const { worker } = useAuth();
+  const userKey = String(worker?.id ?? "anonymous");
 
   // The panel's own list is reloaded after an add or a removal, but the card
   // must reload with it: the card is the thing the new policy changes.
@@ -149,11 +154,23 @@ export default function WorkerIdCardPage() {
     api
       .get<CardData>("/id-card")
       .then((res) => {
-        if (alive) setCard(res.data);
+        if (!alive) return;
+        setCard(res.data);
+        // Keep the last card on this phone: verification happens at gates and
+        // offices, where signal is often absent.
+        void cacheIdCard(userKey, res.data).catch(() => {
+          /* no IndexedDB (private mode): the live card still works */
+        });
       })
-      .catch((err) => {
-        if (alive)
+      .catch(async (err) => {
+        const cached = await getCachedIdCard(userKey).catch(() => null);
+        if (!alive) return;
+        if (cached) {
+          setCard(cached.data as CardData);
+          setOfflineAt(cached.cachedAt);
+        } else {
           setError(apiErrorMessage(err, t("idCard.loadFailed", "Could not load your ID card.")));
+        }
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -183,6 +200,14 @@ export default function WorkerIdCardPage() {
 
   return (
     <Screen title={t("idCard.title", "Worker ID card")} onBack={true}>
+      {offlineAt !== null && (
+        <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-200 print:hidden">
+          {t("idCard.offlineCopy", {
+            date: new Date(offlineAt).toLocaleString(),
+            defaultValue: "Offline copy saved {date}. Show this only until you can reconnect.",
+          })}
+        </div>
+      )}
       <div className="print:hidden">
         <p className="text-sm text-gray-600 dark:text-gray-400">
           {t(

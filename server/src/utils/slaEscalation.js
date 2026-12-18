@@ -24,6 +24,7 @@
  */
 import { Grievance } from "../models/Grievance.js";
 import { audit } from "../middleware/auth.js";
+import { notifyGrievanceEvent } from "./notify.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -140,6 +141,15 @@ export async function escalateOverdueGrievances({
       resourceId: String(grievance._id),
       success: true,
     });
+    // The worker is the one waiting. Tell them the clock was missed and who
+    // now owns the answer — an escalation nobody hears about is bookkeeping.
+    await notifyGrievanceEvent(grievance, {
+      title: "Your complaint passed its deadline",
+      body: `The deadline was ${longDate(grievance.sla_deadline)} and it is still open. It has been escalated to ${officeName(grievance, 1)}.`,
+      priority: "high",
+      sms: true,
+      event: "grievance.escalated_district",
+    });
   }
 
   // ── Rung 2: still open after the grace window ─────────────────────────
@@ -165,6 +175,13 @@ export async function escalateOverdueGrievances({
       resourceType: "grievance",
       resourceId: String(grievance._id),
       success: true,
+    });
+    await notifyGrievanceEvent(grievance, {
+      title: "Your complaint is now with the state office",
+      body: `It is still open ${daysOverdue(grievance.sla_deadline, now)} day(s) after the deadline, so it has been escalated to ${officeName(grievance, 2)}.`,
+      priority: "urgent",
+      sms: true,
+      event: "grievance.escalated_state",
     });
   }
 

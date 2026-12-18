@@ -116,6 +116,22 @@ export async function revokeFamily(familyId, reason = "reuse_detected") {
 }
 
 /**
+ * Revoke every live session an account holds, on every device.
+ *
+ * Used when the password changes outside a signed-in browser: a self-service
+ * reset is often done BECAUSE someone else knows the old password, and that
+ * person's 30-day refresh cookie would otherwise outlive the change and keep
+ * minting access tokens. Family revocation only reaches one sign-in, so it
+ * cannot answer this question.
+ */
+export async function revokeAllForUser(userId, reason = "password_reset") {
+  return Session.updateMany(
+    { user_id: userId, revoked_at: null },
+    { $set: { revoked_at: new Date(), revoked_reason: reason } }
+  );
+}
+
+/**
  * Exchange a refresh token for a new pair. The old token is marked revoked and
  * replaced atomically ($set on the still-revoked-null filter), so two clients
  * racing with the same token cannot both win: the loser sees a revoked record

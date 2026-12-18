@@ -9,8 +9,12 @@ pointing the browser at the public origin.
 # 1. Fill the ROOT .env — docker compose interpolates every bare env name
 #    below from it (it is gitignored; copy keys from .env.example):
 #      JWT_SECRET_KEY, GROQ_API_KEY, GROQ_MODEL, HF_TOKEN,
-#      AI_INTERNAL_KEY, BOOTSTRAP_ADMIN_PASSWORD, DOC_MASTER_KEY
+#      AI_INTERNAL_KEY, BOOTSTRAP_ADMIN_PASSWORD, DOC_MASTER_KEY, OTP_PEPPER
 #    GEMINI_API_KEY / GOOGLE_API_KEY are optional fallbacks.
+#    OTP delivery: the template defaults to SMS_PROVIDER=terminal +
+#    SMS_ALLOW_TERMINAL=true (a demo — codes print to the server log). For real
+#    workers set SMS_PROVIDER=msg91|twilio|webhook with its credentials and
+#    SMS_ALLOW_TERMINAL=false.
 #    Per-service .env files (server/.env, ai-service/.env) are NOT read by
 #    the containers — the compose `environment:` block is the only source.
 
@@ -20,7 +24,7 @@ docker compose up -d
 # 3. Confirm every service is healthy before serving traffic.
 docker compose ps          # every service "healthy" (not "starting" or "unhealthy")
 curl -s http://localhost:8100/health/ready      # ai-service: true when warm
-curl -s http://localhost:8000/health            # server: 200 {status:"ok"}
+curl -s http://localhost:8000/health/ready      # server: 200 {status:"ready", db:"connected"}
 wget -qO- http://localhost/                     # frontend: index.html (SPA)
 
 # 4. Load a demo worker, verify the proxy chain is live.
@@ -35,7 +39,7 @@ wget -qO- http://localhost/                     # frontend: index.html (SPA)
 |---|---|---|---|
 | mongo | `mongo:8` | 27017 | `mongosh` ping |
 | ai-service | `shramsetu-ai-service` (built from `ai-service/Dockerfile`) | 8100 | `/health/ready` (503 while warming) |
-| server | `shramsetu-server` (built from `server/Dockerfile`) | 8000 | `node scripts/healthcheck.js` |
+| server | `shramsetu-server` (built from `server/Dockerfile`) | 8000 | `node scripts/healthcheck.js` (probes `/health/ready`) |
 | frontend | `shramsetu-frontend` (built from `frontend/Dockerfile`) | 80/443 | `wget` spider on `/` |
 
 ## The four live providers the platform routes traffic through
@@ -65,6 +69,47 @@ wget -qO- http://localhost/                     # frontend: index.html (SPA)
   server container's writable layer (add a volume there if uploads must survive
   recreation).
 
+## Data protection and operations
+
+Run these against the deployed database. None of them is a scheduler: a
+production host must put the retention sweep and the backup on cron (or an
+equivalent timer).
+
+```bash
+# Backup / restore (mongodump / mongorestore wrappers).
+# MONGO_URI defaults to the local compose instance; pass a URI to use another.
+./server/scripts/backup-mongo.sh /var/backups/shramsetu
+./server/scripts/restore-mongo.sh /var/backups/shramsetu/<dump-dir>
+# Verify the restore into a scratch database before you trust the backup.
+
+# Retention: delete rows past their retention window.
+node server/scripts/purge-retention.js --dry-run   # count first
+node server/scripts/purge-retention.js
+
+# Audit hash chain: exits non-zero at the first broken link.
+node server/scripts/verify-audit-chain.js
+curl -s -b gov.cookie http://localhost:8000/api/v1/government/audit-chain
+
+# HTTP smoke test of the running stack (no browser, no Playwright).
+node server/scripts/e2e-smoke.mjs http://localhost:8000
+```
+
+Privacy rights are self-service at `/api/v1/account`: `GET /consent`,
+`POST /consent/ai/grant`, `POST /consent/ai/withdraw`, `GET /export` and
+`POST /erasure`. Erasure anonymises the worker's free text and evidence but
+keeps complaint and engagement shells for the audit trail; it is not a hard
+delete.
+
+SMS spend is capped by `SMS_DAILY_BUDGET` and `SMS_PER_RECIPIENT_DAILY_BUDGET`
+(both apply to OTP and opt-in notification SMS). The counters are in-process,
+so with more than one API instance they must move to a shared store. Status-change
+SMS is off unless `SMS_NOTIFY_EVENTS=true`, and MSG91 free-text needs a Flow
+template in `MSG91_NOTIFY_TEMPLATE_ID`.
+
+The CI `compose-boot` job runs this same boot path, waits for `/health/ready`,
+starts only MongoDB and the API (not the multi-GB AI service), runs the smoke
+script and verifies the audit chain.
+
 ## Pull the stack onto another host
 
 ```bash
@@ -78,15 +123,17 @@ rebuilds.
 
 - `ENV=production` makes the server refuse to boot unless `JWT_SECRET_KEY`,
   `BOOTSTRAP_ADMIN_PASSWORD` (non-default), `OTP_ECHO_ENABLED=false`,
-  `SEED_DEMO_DATA=false`, `DOC_MASTER_KEY` and `MONGODB_URI` (not the
-  in-memory instance) are set.
+  `SEED_DEMO_DATA=false`, `DOC_MASTER_KEY`, `OTP_PEPPER` and `MONGODB_URI` (not
+  the in-memory instance) are set, and unless OTP delivery is real:
+  `SMS_PROVIDER=msg91|twilio|webhook` with that provider's credentials, or the
+  explicit `SMS_ALLOW_TERMINAL=true` demo opt-in that compose ships by default.
 - Requires a Groq API key for grounded LLM answers; retrieval and honest
   refusals still work without one.
 - Real HTTPS/TLS termination and a real SMS gateway for OTP delivery are still
   needed for a production-grade rollout; this stack is production-*oriented*.
-  Note: OTPs are only printed to the server log (`sendOtp` in
-  `server/src/routes/auth.js`) — there is no SMS/email channel yet, so mobile
-  login codes are operator-visible, not user-deliverable.
+  OTPs are delivered by `server/src/services/smsAdapter.js`; the default
+  `SMS_PROVIDER=terminal` prints them to the server log, so SMS_PROVIDER and
+  SMS_ALLOW_TERMINAL=false must be set before workers can sign in by phone.
 
 ## Deploy on Render (render.yaml blueprint)
 

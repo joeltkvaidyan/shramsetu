@@ -13,7 +13,11 @@
     "test": "vitest run",
     "test:direct": "node ./node_modules/vitest/vitest.mjs run",
     "verify": "node scripts/verify.mjs",
-    "smoke": "node scripts/smoke-new-features.mjs"
+    "smoke": "node scripts/smoke-new-features.mjs",
+    "smoke:stack": "node scripts/e2e-smoke.mjs",
+    "audit:verify": "node scripts/verify-audit-chain.js",
+    "retention:purge": "node scripts/purge-retention.js",
+    "backup": "bash scripts/backup-mongo.sh"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

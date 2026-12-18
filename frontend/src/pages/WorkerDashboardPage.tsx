@@ -5,7 +5,6 @@ import {
   FileText,
   Sparkles,
   Megaphone,
-  Settings,
   ChevronRight,
   Copy,
   Check,
@@ -16,11 +15,17 @@ import {
   Building2,
   ThermometerSun,
   Handshake,
+  ShieldCheck,
+  BookOpen,
+  ArrowRight,
+  Bell,
+  type LucideIcon,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useAuth } from "../store/AuthContext";
 import { BottomNav } from "../components/BottomNav";
-import { Card, Badge, Avatar, SkeletonList, BigActionCard } from "../components/ui";
+import { AppShell } from "../components/layout/AppShell";
+import { SkeletonList } from "../components/ui";
 import { api } from "../api/client";
 import type { Employer, Grievance, JobMatch } from "../types";
 
@@ -35,7 +40,6 @@ function metricFrom(result: PromiseSettledResult<number>): SnapshotMetric {
     : { value: null, failed: true };
 }
 
-/** A snapshot card: the figure, a skeleton while loading, or Retry on failure. */
 function SnapshotCell({
   metric,
   label,
@@ -51,20 +55,24 @@ function SnapshotCell({
 }) {
   const loading = metric.value === null && !metric.failed;
   return (
-    <button type="button" onClick={onActivate} className="active:scale-95 transition">
-      <p className="text-lg font-bold text-brand-700 dark:text-brand-400">
+    <button
+      type="button"
+      onClick={onActivate}
+      className="min-h-tap rounded-xl px-2 py-2 transition hover:bg-surface-sunken active:scale-95"
+    >
+      <p className="text-lg font-bold text-brand-700 dark:text-brand-300">
         {metric.failed ? (
           <span className="text-base font-semibold text-amber-600 dark:text-amber-400">—</span>
         ) : loading ? (
           <span
-            className="inline-block h-5 w-8 align-middle rounded bg-gray-200 dark:bg-gray-700 animate-pulse"
+            className="inline-block h-5 w-8 animate-pulse rounded bg-gray-200 align-middle dark:bg-gray-700"
             aria-hidden="true"
           />
         ) : (
           `${prefix}${metric.value}`
         )}
       </p>
-      <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wide">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
         {metric.failed ? retryLabel : label}
       </p>
     </button>
@@ -78,10 +86,6 @@ export default function WorkerDashboardPage() {
   const govStatus = worker?.gov_approve_status ?? "accepted";
   const [copied, setCopied] = useState(false);
   const [recent, setRecent] = useState<Grievance[] | null>(null);
-  // Phase 2 snapshot: job matches, saved recurring employers, unpaid wages.
-  // Each figure keeps its own state because they come from three unrelated
-  // services: the wage summary being down must not blank the job count, which
-  // is what a single Promise.all with one catch used to do.
   const [snapshot, setSnapshot] = useState({
     jobs: PENDING,
     employers: PENDING,
@@ -110,8 +114,6 @@ export default function WorkerDashboardPage() {
       .then((res) => active && setRecent(res.data))
       .catch(() => active && setRecent([]));
 
-    // allSettled, not all: one dead endpoint leaves the other two figures on
-    // screen instead of collapsing the whole card.
     Promise.allSettled([
       api.get<{ jobs: JobMatch[] }>("/jobs").then((res) => res.data.jobs.length),
       api.get<{ employers: Employer[] }>("/employers").then((res) => res.data.employers.length),
@@ -149,43 +151,79 @@ export default function WorkerDashboardPage() {
         ? "dashboard.greetingAfternoon"
         : "dashboard.greetingEvening";
 
-  return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pb-36">
-      {/* Header — brand gradient with real avatar + greeting */}
-      <header className="bg-brand-700 text-white px-5 pt-8 pb-12 rounded-b-[2rem] animate-fade-in">
-        <div className="flex items-center gap-4">
-          <Avatar name={worker.full_name} size="lg" className="ring-2 ring-white/30" />
-          <div className="min-w-0">
-            <p className="text-brand-100 text-sm">{t(greetingKey, "Welcome,")}</p>
-            <h1 className="text-xl font-bold truncate">{worker.full_name}</h1>
-          </div>
-        </div>
-      </header>
+  const quickServices: { Icon: LucideIcon; label: string; to: string; tint: string }[] = [
+    {
+      Icon: FileText,
+      label: t("landing.docWalletShort"),
+      to: "/worker/documents",
+      tint: "bg-brand-50 text-brand-700",
+    },
+    {
+      Icon: IndianRupee,
+      label: t("landing.wageDiaryShort"),
+      to: "/worker/wages",
+      tint: "bg-gold-100 text-gold-600",
+    },
+    {
+      Icon: Megaphone,
+      label: t("landing.grievanceShort"),
+      to: "/worker/grievances/new",
+      tint: "bg-amber-50 text-amber-700",
+    },
+    {
+      Icon: BookOpen,
+      label: t("landing.schemesShort"),
+      to: "/worker/what-can-i-claim",
+      tint: "bg-blue-50 text-blue-700",
+    },
+  ];
 
-      <main className="px-4 -mt-8 relative">
-        {/* Government acceptance gate — the single honest status badge */}
+  return (
+    <AppShell>
+      <div className="mx-auto max-w-6xl space-y-6">
+        {/* A. Welcome */}
+        <section className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm text-ink-secondary">{t(greetingKey, "Welcome,")}</p>
+            <h1 className="mt-0.5 text-2xl font-bold text-ink sm:text-3xl">{worker.full_name}</h1>
+            <p className="mt-1 text-sm text-ink-muted">{t("landing.trustedBy")}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate("/worker/notifications")}
+            className="inline-flex min-h-tap items-center gap-2 self-start rounded-xl border border-line bg-surface-raised px-4 py-2.5 text-sm font-semibold text-ink-secondary shadow-sm transition hover:border-brand-300 hover:text-brand-700 sm:self-auto"
+          >
+            <Bell className="h-4 w-4" aria-hidden="true" />
+            {t("nav.alerts")}
+          </button>
+        </section>
+
         {govStatus !== "accepted" && (
           <div
-            className={`mb-4 rounded-2xl border p-4 flex items-start gap-3 animate-fade-up ${
+            className={`flex items-start gap-3 rounded-2xl border p-4 ${
               govStatus === "rejected"
-                ? "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800"
-                : "bg-amber-50 dark:bg-amber-900/20 border-amber-300 dark:border-amber-800"
+                ? "border-red-200 bg-red-50"
+                : "border-amber-300 bg-amber-50"
             }`}
             role="status"
           >
-            <span className="text-xl shrink-0" aria-hidden="true">
+            <span className="shrink-0 text-xl" aria-hidden="true">
               {govStatus === "rejected" ? "❌" : "⏳"}
             </span>
             <div>
               <p
-                className={`font-semibold text-sm ${govStatus === "rejected" ? "text-red-700 dark:text-red-300" : "text-amber-900 dark:text-amber-200"}`}
+                className={`text-sm font-semibold ${
+                  govStatus === "rejected" ? "text-red-700" : "text-amber-900"
+                }`}
               >
                 {govStatus === "rejected"
                   ? "Registration not accepted"
                   : "Waiting for government approval"}
               </p>
               <p
-                className={`text-xs mt-0.5 ${govStatus === "rejected" ? "text-red-600 dark:text-red-400" : "text-amber-800 dark:text-amber-300"}`}
+                className={`mt-0.5 text-xs ${
+                  govStatus === "rejected" ? "text-red-600" : "text-amber-800"
+                }`}
               >
                 {govStatus === "rejected"
                   ? "A labour-office official did not verify this registration. Please visit your nearest labour office."
@@ -195,266 +233,232 @@ export default function WorkerDashboardPage() {
           </div>
         )}
 
-        {/* Worker ID card — the product's "Aadhaar-lite" identity moment */}
-        <Card className="!p-0 overflow-hidden animate-rise">
-          <div className="flex items-center justify-between px-4 py-3.5">
-            <div className="min-w-0">
-              <p className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">
-                {t("dashboard.yourWorkerId")}
-              </p>
-              <p className="text-lg font-mono font-bold text-brand-700 dark:text-brand-400">
-                {worker.worker_id}
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              {/* Digital ID QR — encodes the worker_id only. It is an offline
-                  identity helper, not a verifiable credential. */}
-              <span
-                className="w-14 h-14 rounded-lg border border-gray-200 dark:border-gray-600 bg-white p-0.5 inline-flex items-center justify-center shrink-0"
-                title={t("dashboard.qrCode", "QR Code")}
-              >
+        <div className="grid gap-6 lg:grid-cols-3">
+          {/* B. Digital Worker ID */}
+          <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-brand-700 via-brand-600 to-brand-800 p-6 text-white shadow-lift lg:col-span-2">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-brand-100/80">
+                  {t("dashboard.yourWorkerId")}
+                </p>
+                <p className="mt-1 truncate text-2xl font-bold">{worker.full_name}</p>
+                <p className="mt-1 font-mono text-sm text-brand-100">{worker.worker_id}</p>
+              </div>
+              <span className="inline-flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-white p-2 shadow-sm">
                 <QRCodeSVG
                   value={worker.worker_id}
-                  size={52}
+                  size={80}
                   level="M"
                   aria-label={t("dashboard.qrCode", "QR Code")}
                   role="img"
                 />
               </span>
-              {/* The printable, QR-verifiable card. The QR above is an offline
-                  identity helper; this one is the credential people can check. */}
+            </div>
+            <div className="mt-6 flex flex-wrap gap-2.5">
               <button
+                type="button"
                 onClick={() => navigate("/worker/id-card")}
-                className="p-2 rounded-lg text-gray-400 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 transition"
-                aria-label={t("dashboard.viewIdCard", "Open ID card")}
-                title={t("dashboard.viewIdCard", "Open ID card")}
+                className="inline-flex min-h-tap items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50"
               >
-                <IdCard className="h-4 w-4" />
+                <IdCard className="h-4 w-4" aria-hidden="true" />
+                {t("landing.viewId")}
               </button>
               <button
+                type="button"
                 onClick={copyWorkerId}
-                className="p-2 rounded-lg text-gray-400 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 transition"
-                aria-label={t("dashboard.copyWorkerId", "Copy worker ID")}
+                className="inline-flex min-h-tap items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
               >
                 {copied ? (
-                  <Check className="h-4 w-4 text-green-600" />
+                  <Check className="h-4 w-4 text-gold-300" aria-hidden="true" />
                 ) : (
-                  <Copy className="h-4 w-4" />
+                  <Copy className="h-4 w-4" aria-hidden="true" />
                 )}
+                {copied ? t("common.copied", "Copied") : t("dashboard.copyWorkerId")}
               </button>
             </div>
-          </div>
-        </Card>
+          </section>
 
-        {/* Work snapshot — job matches, recurring employers, unpaid wages */}
-        <Card className="mt-5 animate-rise">
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <SnapshotCell
-              metric={snapshot.jobs}
-              label={t("dashboard.jobMatches", "Job matches")}
-              retryLabel={t("common.retry", "Retry")}
-              onActivate={() =>
-                snapshot.jobs.failed ? loadMetric("jobs") : navigate("/worker/jobs")
-              }
-            />
-            <SnapshotCell
-              metric={snapshot.employers}
-              label={t("dashboard.employers", "Employers")}
-              retryLabel={t("common.retry", "Retry")}
-              onActivate={() =>
-                snapshot.employers.failed ? loadMetric("employers") : navigate("/worker/employers")
-              }
-            />
-            <SnapshotCell
-              metric={snapshot.unpaid}
-              label={t("dashboard.unpaid", "Unpaid")}
-              retryLabel={t("common.retry", "Retry")}
-              prefix="₹"
-              onActivate={() =>
-                snapshot.unpaid.failed ? loadMetric("unpaid") : navigate("/worker/wages")
-              }
-            />
-          </div>
-        </Card>
-
-        {/* The three things this app exists for, at full width: a half-tile
-            labelled "Wage Diary" assumed the worker already knew that is where
-            unpaid wages live. Each one is a whole row, a 48px minimum, and one
-            clear verb. The rest of the tools stay below as secondary tiles. */}
-        <div className="mt-5 space-y-3">
-          <BigActionCard
-            icon={IndianRupee}
-            tone="amber"
-            label={t("dashboard.unpaidWages")}
-            onClick={() => navigate("/worker/wages")}
-          />
-          <BigActionCard
-            icon={Sparkles}
-            tone="brand"
-            label={t("dashboard.askQuestion")}
-            onClick={() => navigate("/worker/chat")}
-          />
-          <BigActionCard
-            icon={FileText}
-            tone="blue"
-            label={t("dashboard.myDocuments")}
-            onClick={() => navigate("/worker/documents")}
-          />
-        </div>
-
-        {/* Secondary tools */}
-        <div className="grid grid-cols-2 gap-3.5 mt-4">
-          <ActionTile
-            Icon={Megaphone}
-            label={t("grievance.title")}
-            onClick={() => navigate("/worker/grievances")}
-            delay={180}
-          />
-          <ActionTile
-            Icon={Briefcase}
-            label={t("jobs.title", "Job matches")}
-            onClick={() => navigate("/worker/jobs")}
-            delay={280}
-          />
-          <ActionTile
-            Icon={Handshake}
-            label={t("requests.tile", "House requests")}
-            onClick={() => navigate("/worker/requests")}
-            delay={320}
-          />
-          <ActionTile
-            Icon={Building2}
-            label={t("employers.title", "Recurring employers")}
-            onClick={() => navigate("/worker/employers")}
-            delay={340}
-          />
-          <ActionTile
-            Icon={ThermometerSun}
-            label={t("dashboard.heatSafety", "Heat safety")}
-            onClick={() =>
-              navigate("/worker/chat", {
-                state: {
-                  initialQuestion: t(
-                    "chat.heatPrefillQuestion",
-                    "What should I do to stay safe during extreme heat?",
-                  ),
-                },
-              })
-            }
-            delay={360}
-          />
-          <ActionTile
-            Icon={Settings}
-            label={t("dashboard.settings")}
-            onClick={() => navigate("/worker/settings")}
-            delay={300}
-          />
-        </div>
-
-        {/* Recent grievances */}
-        <div className="mt-6">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
-              {t("dashboard.recentGrievances", "Recent complaints")}
+          {/* Snapshot */}
+          <section className="rounded-3xl border border-line bg-surface-raised p-5 shadow-card">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-ink-muted">
+              {t("dashboard.profile")}
             </h2>
-            <button
-              onClick={() => navigate("/worker/grievances")}
-              className="text-xs font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-0.5"
-            >
-              {t("common.viewAll", "View all")}
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          {recent === null ? (
-            <SkeletonList rows={2} />
-          ) : recent.length === 0 ? (
-            <Card className="text-center py-6">
-              <p className="text-sm text-gray-400">{t("grievance.empty", "No complaints yet")}</p>
-              <button
-                onClick={() => navigate("/worker/grievances/new")}
-                className="text-sm font-semibold text-brand-600 dark:text-brand-400 mt-2"
-              >
-                + {t("grievance.fileNew", "File a complaint")}
-              </button>
-            </Card>
-          ) : (
-            <div className="space-y-2.5">
-              {recent.map((g) => (
-                <Card
-                  key={g.id}
-                  interactive
-                  onClick={() => navigate(`/worker/grievances/${g.id}`)}
-                  className="!p-3.5 animate-rise"
+            <div className="mt-3 grid grid-cols-3 gap-1 text-center">
+              <SnapshotCell
+                metric={snapshot.jobs}
+                label={t("dashboard.jobMatches", "Job matches")}
+                retryLabel={t("common.retry", "Retry")}
+                onActivate={() =>
+                  snapshot.jobs.failed ? loadMetric("jobs") : navigate("/worker/jobs")
+                }
+              />
+              <SnapshotCell
+                metric={snapshot.employers}
+                label={t("dashboard.employers", "Employers")}
+                retryLabel={t("common.retry", "Retry")}
+                onActivate={() =>
+                  snapshot.employers.failed ? loadMetric("employers") : navigate("/worker/employers")
+                }
+              />
+              <SnapshotCell
+                metric={snapshot.unpaid}
+                label={t("dashboard.unpaid", "Unpaid")}
+                retryLabel={t("common.retry", "Retry")}
+                prefix="₹"
+                onActivate={() =>
+                  snapshot.unpaid.failed ? loadMetric("unpaid") : navigate("/worker/wages")
+                }
+              />
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {[
+                { to: "/worker/jobs", Icon: Briefcase, label: t("jobs.title", "Job matches") },
+                { to: "/worker/employers", Icon: Building2, label: t("employers.title", "Employers") },
+                { to: "/worker/requests", Icon: Handshake, label: t("requests.tile", "House requests") },
+                { to: "/worker/scam-checker", Icon: ShieldCheck, label: t("scamChecker.title", "Scam checker") },
+              ].map(({ to, Icon, label }) => (
+                <button
+                  key={to}
+                  type="button"
+                  onClick={() => navigate(to)}
+                  className="flex min-h-tap items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-left text-xs font-semibold text-ink transition hover:border-brand-300"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
-                        {g.subject}
-                      </p>
-                      <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {g.created_at ? new Date(g.created_at).toLocaleDateString() : ""}
-                      </p>
-                    </div>
-                    <Badge tone="info" dot>
-                      {t(`grievance.status.${g.status}`, g.status)}
-                    </Badge>
-                  </div>
-                </Card>
+                  <Icon className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+                  <span className="truncate">{label}</span>
+                </button>
               ))}
             </div>
-          )}
+          </section>
         </div>
-      </main>
 
-      <BottomNav />
-    </div>
-  );
-}
+        {/* C. Quick Services */}
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-bold text-ink">{t("landing.quickServices")}</h2>
+            <button
+              type="button"
+              onClick={() => navigate("/worker/services")}
+              className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"
+            >
+              {t("landing.navServices")}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {quickServices.map(({ Icon, label, to, tint }) => (
+              <button
+                key={to}
+                type="button"
+                onClick={() => navigate(to)}
+                className="flex min-h-tap flex-col items-start gap-3 rounded-2xl border border-line bg-surface-raised p-4 text-left shadow-card transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card-hover sm:p-5"
+              >
+                <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${tint}`}>
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="text-sm font-semibold text-ink">{label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
 
-function ActionTile({
-  Icon,
-  label,
-  onClick,
-  featured = false,
-  delay = 0,
-}: {
-  Icon: React.ComponentType<React.SVGProps<SVGSVGElement> & { size?: number | string }>;
-  label: string;
-  onClick: () => void;
-  featured?: boolean;
-  delay?: number;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      style={{ animationDelay: `${delay}ms` }}
-      className={`card !p-0 overflow-hidden text-left active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 animate-fade-up hover:shadow-card-hover ${
-        featured
-          ? "bg-gradient-to-br from-brand-600 to-brand-800 border-transparent text-white shadow-glow-brand"
-          : ""
-      }`}
-    >
-      <div className="flex flex-col gap-2.5 py-6 px-4 items-center justify-center">
-        <span
-          className={`w-11 h-11 rounded-xl flex items-center justify-center ${
-            featured ? "bg-white/15" : "bg-brand-50 dark:bg-brand-900/30"
-          }`}
-        >
-          <Icon
-            className={`h-6 w-6 ${featured ? "text-white" : "text-brand-600 dark:text-brand-400"}`}
-            strokeWidth={1.9}
-          />
-        </span>
-        <span
-          className={`text-sm font-semibold text-center leading-snug ${
-            featured ? "text-white" : "text-gray-800 dark:text-gray-100"
-          }`}
-        >
-          {label}
-        </span>
+        <div className="grid gap-6 lg:grid-cols-3">
+          {/* D. Recent Activity */}
+          <section className="rounded-3xl border border-line bg-surface-raised p-5 shadow-card lg:col-span-2">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-ink">{t("landing.recentActivity")}</h2>
+              <button
+                type="button"
+                onClick={() => navigate("/worker/grievances")}
+                className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 hover:underline"
+              >
+                {t("common.viewAll", "View all")}
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            {recent === null ? (
+              <SkeletonList rows={2} />
+            ) : recent.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-line bg-surface p-6 text-center">
+                <p className="text-sm text-ink-muted">{t("landing.activityEmpty")}</p>
+                <button
+                  type="button"
+                  onClick={() => navigate("/worker/grievances/new")}
+                  className="mt-3 inline-flex min-h-tap items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
+                >
+                  <Megaphone className="h-4 w-4" aria-hidden="true" />
+                  {t("grievance.fileNew")}
+                </button>
+              </div>
+            ) : (
+              <ul className="divide-y divide-line">
+                {recent.map((g) => (
+                  <li key={g.id}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/worker/grievances/${g.id}`)}
+                      className="flex min-h-tap w-full items-center justify-between gap-3 py-3 text-left transition hover:bg-surface-sunken"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-ink">
+                          {g.subject}
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          {g.created_at ? new Date(g.created_at).toLocaleDateString() : ""}
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">
+                        {t(`grievance.status.${g.status}`, g.status)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* E. AI Welfare Assistant */}
+          <section className="flex flex-col justify-between overflow-hidden rounded-3xl bg-brand-700 p-6 text-white shadow-lift">
+            <div>
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
+                <Sparkles className="h-6 w-6 text-gold-300" aria-hidden="true" />
+              </span>
+              <h2 className="mt-4 text-xl font-bold">{t("dashboard.aiChatbot")}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-brand-50/85">
+                {t("landing.featureLanguageDesc")}
+              </p>
+            </div>
+            <div className="mt-6 space-y-2">
+              <button
+                type="button"
+                onClick={() => navigate("/worker/chat")}
+                className="inline-flex min-h-tap w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-brand-700 transition hover:bg-brand-50"
+              >
+                {t("landing.chatNow")}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate("/worker/chat", {
+                    state: {
+                      initialQuestion: t(
+                        "chat.heatPrefillQuestion",
+                        "What should I do to stay safe during extreme heat?",
+                      ),
+                    },
+                  })
+                }
+                className="inline-flex min-h-tap w-full items-center justify-center gap-2 rounded-xl border border-white/25 px-4 py-2.5 text-xs font-semibold text-white/90 transition hover:bg-white/10"
+              >
+                <ThermometerSun className="h-4 w-4" aria-hidden="true" />
+                {t("dashboard.heatSafety", "Heat safety")}
+              </button>
+            </div>
+          </section>
+        </div>
       </div>
-    </button>
+      <BottomNav />
+    </AppShell>
   );
 }

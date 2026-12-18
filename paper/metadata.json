@@ -1,0 +1,59 @@
+{
+  "title": "From Registration to Claim: Designing and Evaluating a Verification-Gated Multilingual AI Access Layer for Migrant Worker Welfare",
+  "short_title": "From Registration to Claim",
+  "authors": [
+    {
+      "name": "Fadhl Mohammed Nalakath",
+      "roll": "CHN23CS076",
+      "email": "[email address]",
+      "orcid": "[ORCID iD]",
+      "bio": "Fadhl Mohammed Nalakath is an undergraduate student in Computer Science and Engineering at the College of Engineering Chengannur, Kerala, India."
+    },
+    {
+      "name": "Hasibul Ansari",
+      "roll": "CHN23CS092",
+      "email": "[email address]",
+      "orcid": "[ORCID iD]",
+      "bio": "Hasibul Ansari is an undergraduate student in Computer Science and Engineering at the College of Engineering Chengannur, Kerala, India."
+    },
+    {
+      "name": "Joel TK Vaidyan",
+      "roll": "CHN23CS103",
+      "email": "[email address]",
+      "orcid": "[ORCID iD]",
+      "bio": "Joel TK Vaidyan is an undergraduate student in Computer Science and Engineering at the College of Engineering Chengannur, Kerala, India."
+    },
+    {
+      "name": "Madhav Rammohan",
+      "roll": "CHN23CS122",
+      "email": "[email address]",
+      "orcid": "[ORCID iD]",
+      "bio": "Madhav Rammohan is an undergraduate student in Computer Science and Engineering at the College of Engineering Chengannur, Kerala, India."
+    }
+  ],
+  "corresponding_author": "Joel TK Vaidyan",
+  "department": "Department of Computer Science and Engineering",
+  "college": "College of Engineering Chengannur",
+  "address": "Chengannur, Kerala 689121, India",
+  "keywords": [
+    "migrant workers",
+    "community informatics",
+    "retrieval-augmented generation",
+    "multilingual AI",
+    "welfare access",
+    "effective use",
+    "India",
+    "labour rights"
+  ],
+  "manuscript_type": "Original research article",
+  "target_journal": "Manuscript prepared for peer review",
+  "author_contributions": "All authors contributed to the design, implementation, evaluation, and writing of this manuscript and approved the final version.",
+  "data_availability": "The implementation, corpus, registry, and evaluation harness are available in the project repository. The URL is withheld from the anonymised manuscript for double-anonymous review.",
+  "abstract_150": "e-Shram has more than 31.78 crore registrations, yet many registered workers cannot claim the benefits those registrations imply. This paper presents ShramSetu, a multilingual access layer for interstate migrant workers in Kerala. It combines a verification-gated retrieval-augmented generation assistant in six Indian languages with an evidence toolkit: a wage diary that pre-fills unpaid-wage claims, an encrypted document wallet, a QR identity card, a verified service directory, and jurisdiction-scoped government workflows. The corpus uses an 80-entry source registry, excludes superseded law, bans 13 unsupported claims, and applies a 0.45 similarity gate to refuse off-topic or injected questions before generation. Retrieval reached hit@1 of 92% and hit@3 of 96% on 49 factual questions, with 12/13 off-topic or injection questions refused at retrieval and 10/10 refused end-to-end. It also reports what the evaluation cannot show: no field deployment, no worker outcome data, and no live government integration.",
+  "repository": "https://github.com/joeltkvaidyan/2023-2027_batch_c_csd415-project-groupno6_shramsetu",
+  "funding": "This research received no external funding.",
+  "conflicts": "The authors declare no conflicts of interest.",
+  "acknowledgements": "The authors thank Smt. Simi Susan Samuel, Smt. Geetha S, and Smt. Suvarna Dev for guidance on the project, and the Department of Computer Science and Engineering, College of Engineering Chengannur, for support.",
+  "ai_disclosure": "The authors used an AI writing assistant to draft and edit portions of this manuscript. The authors verified all claims, numbers, and references against the project's records and cited sources, and take full responsibility for the content. The AI is not an author.",
+  "ethics": "This study did not involve human participants. The evaluation used authored questions and synthetic test data; no worker records were used. A future field pilot would require institutional ethics approval, informed consent, a data protection review, and co-design with worker organisations."
+}

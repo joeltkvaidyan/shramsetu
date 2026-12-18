@@ -18,6 +18,10 @@ const PushNotificationSchema = new Schema(
     department: { type: String, default: "general" },
     is_broadcast: { type: Boolean, default: true },
     sent_count: { type: Number, default: 0 },
+    // Machine-readable cause for a direct (single-worker) notification, e.g.
+    // "grievance.status", "wage_slip.issued". Broadcasts leave it null.
+    // It is what makes a worker's inbox auditable instead of a pile of prose.
+    event: { type: String, default: null },
   },
   { timestamps: true, collection: "push_notifications" }
 );
@@ -51,6 +55,7 @@ PushNotificationSchema.methods.toJSON = function () {
     department: this.department,
     is_broadcast: this.is_broadcast,
     sent_count: this.sent_count,
+    event: this.event ?? null,
     created_at: this.createdAt,
   };
 };
