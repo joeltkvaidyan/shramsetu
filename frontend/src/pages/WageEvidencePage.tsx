@@ -105,14 +105,22 @@ export default function WageEvidencePage() {
     }
     lines.push(`${data.period.from} — ${data.period.to}`);
     lines.push("");
-    lines.push(`${t("wages.evidence.owed")}: ${rupees(data.totals.owed)} (${data.totals.days_claimed} ${t("wages.evidence.days")})`);
+    lines.push(
+      `${t("wages.evidence.owed")}: ${rupees(data.totals.owed)} (${data.totals.days_claimed} ${t("wages.evidence.days")})`,
+    );
     for (const group of data.by_employer) {
       lines.push("");
       lines.push(`${group.name ?? t("wages.evidence.employerNotNamed")} — ${rupees(group.owed)}`);
       for (const day of group.entries) {
-        const evidence = day.confirmed ? t("wages.evidence.confirmedYes") : t("wages.evidence.confirmedNo");
-        const slip = day.wage_slip_number ? ` · ${t("wages.evidence.slip")} ${day.wage_slip_number}` : "";
-        lines.push(`${day.date} · ${rupees(day.agreed)} · ${rupees(day.owed)} · ${evidence}${slip}`);
+        const evidence = day.confirmed
+          ? t("wages.evidence.confirmedYes")
+          : t("wages.evidence.confirmedNo");
+        const slip = day.wage_slip_number
+          ? ` · ${t("wages.evidence.slip")} ${day.wage_slip_number}`
+          : "";
+        lines.push(
+          `${day.date} · ${rupees(day.agreed)} · ${rupees(day.owed)} · ${evidence}${slip}`,
+        );
       }
     }
     lines.push("");
@@ -161,7 +169,8 @@ export default function WageEvidencePage() {
     setSpeaking(ok);
     // speechSynthesis has no reliable end event on every device; clear the
     // button label after a generous reading time rather than leaving it stuck.
-    if (ok) window.setTimeout(() => setSpeaking(false), Math.max(4000, parts.join(" ").length * 90));
+    if (ok)
+      window.setTimeout(() => setSpeaking(false), Math.max(4000, parts.join(" ").length * 90));
   };
 
   /** Ask the employer for the missing Form V slip. The route re-checks ownership. */
@@ -210,7 +219,10 @@ export default function WageEvidencePage() {
           <Card className="!p-4 mt-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="evidence-from" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label
+                  htmlFor="evidence-from"
+                  className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                >
                   {t("wages.evidence.from")}
                 </label>
                 <input
@@ -222,7 +234,10 @@ export default function WageEvidencePage() {
                 />
               </div>
               <div>
-                <label htmlFor="evidence-to" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label
+                  htmlFor="evidence-to"
+                  className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                >
                   {t("wages.evidence.to")}
                 </label>
                 <input
@@ -294,13 +309,25 @@ export default function WageEvidencePage() {
 
               <dl className="mt-4 grid grid-cols-2 gap-2.5">
                 {[
-                  { label: t("wages.evidence.daysClaimed"), value: String(pack.totals.days_claimed) },
+                  {
+                    label: t("wages.evidence.daysClaimed"),
+                    value: String(pack.totals.days_claimed),
+                  },
                   { label: t("wages.evidence.agreed"), value: rupees(pack.totals.agreed) },
                   { label: t("wages.evidence.paid"), value: rupees(pack.totals.paid) },
-                  { label: t("wages.evidence.confirmedDays"), value: String(pack.totals.confirmed_days) },
-                  { label: t("wages.evidence.selfReportedDays"), value: String(pack.totals.self_reported_days) },
+                  {
+                    label: t("wages.evidence.confirmedDays"),
+                    value: String(pack.totals.confirmed_days),
+                  },
+                  {
+                    label: t("wages.evidence.selfReportedDays"),
+                    value: String(pack.totals.self_reported_days),
+                  },
                 ].map((item) => (
-                  <div key={item.label} className="rounded-xl bg-gray-50 px-3 py-2 dark:bg-gray-900/60 print:bg-white">
+                  <div
+                    key={item.label}
+                    className="rounded-xl bg-gray-50 px-3 py-2 dark:bg-gray-900/60 print:bg-white"
+                  >
                     <dt className="text-xs text-ink-muted">{item.label}</dt>
                     <dd className="text-sm font-semibold tabular-nums text-ink">{item.value}</dd>
                   </div>
@@ -313,7 +340,9 @@ export default function WageEvidencePage() {
                 </p>
               ) : (
                 <div className="mt-4 space-y-4">
-                  <h3 className="text-sm font-semibold text-ink">{t("wages.evidence.byEmployer")}</h3>
+                  <h3 className="text-sm font-semibold text-ink">
+                    {t("wages.evidence.byEmployer")}
+                  </h3>
                   {pack.by_employer.map((group) => (
                     <section key={group.name ?? "unnamed"}>
                       <div className="flex items-baseline justify-between gap-3">
@@ -347,11 +376,20 @@ export default function WageEvidencePage() {
                           </thead>
                           <tbody>
                             {group.entries.map((day) => (
-                              <tr key={`${day.date}-${day.employer_name ?? ""}`} className="border-b border-line/60">
+                              <tr
+                                key={`${day.date}-${day.employer_name ?? ""}`}
+                                className="border-b border-line"
+                              >
                                 <td className="py-1.5 pr-2 tabular-nums">{day.date}</td>
-                                <td className="px-2 py-1.5 text-right tabular-nums">{rupees(day.agreed)}</td>
-                                <td className="px-2 py-1.5 text-right tabular-nums">{rupees(day.paid)}</td>
-                                <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{rupees(day.owed)}</td>
+                                <td className="px-2 py-1.5 text-right tabular-nums">
+                                  {rupees(day.agreed)}
+                                </td>
+                                <td className="px-2 py-1.5 text-right tabular-nums">
+                                  {rupees(day.paid)}
+                                </td>
+                                <td className="px-2 py-1.5 text-right font-semibold tabular-nums">
+                                  {rupees(day.owed)}
+                                </td>
                                 <td className="py-1.5 pl-2">
                                   <span className="inline-flex flex-wrap items-center gap-1">
                                     <Badge tone={day.confirmed ? "success" : "neutral"}>
@@ -402,7 +440,7 @@ export default function WageEvidencePage() {
                       </thead>
                       <tbody>
                         {pack.paid_without_slip.map((day) => (
-                          <tr key={day.engagement_id ?? day.date} className="border-b border-line/60">
+                          <tr key={day.engagement_id ?? day.date} className="border-b border-line">
                             <td className="py-1.5 pr-2 tabular-nums">{day.date}</td>
                             <td className="px-2 py-1.5">
                               {day.employer_name ?? t("wages.evidence.employerNotNamed")}
@@ -410,7 +448,9 @@ export default function WageEvidencePage() {
                             <td className="px-2 py-1.5 text-right tabular-nums">
                               {rupees(day.paid)}
                             </td>
-                            <td className="py-1.5 pl-2">{slipAction(day) ?? t("wages.evidence.notRecorded")}</td>
+                            <td className="py-1.5 pl-2">
+                              {slipAction(day) ?? t("wages.evidence.notRecorded")}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -441,7 +481,9 @@ export default function WageEvidencePage() {
                 <Printer className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 {t("wages.evidence.print")}
               </Button>
-              <p className="mt-2 text-center text-xs text-ink-muted">{t("wages.evidence.printHint")}</p>
+              <p className="mt-2 text-center text-xs text-ink-muted">
+                {t("wages.evidence.printHint")}
+              </p>
               {speechSupported() && (
                 <Button variant="secondary" onClick={readAloud} className="mt-2 w-full">
                   <Volume2 className="mr-1.5 h-4 w-4" aria-hidden="true" />

@@ -243,11 +243,7 @@ export default function SettingsPage() {
                   {t("settings.aiConsent")}
                 </p>
                 <p className="text-sm text-gray-600 dark:text-gray-300">
-                  {aiConsent === null
-                    ? "—"
-                    : aiConsent
-                      ? t("settings.aiOn")
-                      : t("settings.aiOff")}
+                  {aiConsent === null ? "—" : aiConsent ? t("settings.aiOn") : t("settings.aiOff")}
                 </p>
                 <button
                   type="button"
@@ -259,7 +255,9 @@ export default function SettingsPage() {
                 </button>
               </div>
 
-              {privacyMsg && <p className="text-sm text-green-700 dark:text-green-400">{privacyMsg}</p>}
+              {privacyMsg && (
+                <p className="text-sm text-green-700 dark:text-green-400">{privacyMsg}</p>
+              )}
               {privacyErr && (
                 <p role="alert" className="text-sm text-red-600 dark:text-red-400">
                   {privacyErr}

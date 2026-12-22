@@ -235,7 +235,7 @@ export default function GrievanceFormPage() {
   };
 
   return (
-    <Screen title={t("grievance.fileNew")} onBack={true}>
+    <Screen title={t("grievance.fileNew")} hideBack>
       <form onSubmit={handleSubmit} noValidate className="space-y-4 mt-4 pb-10">
         {/* Step rail: one decision per screen, position announced politely */}
         <div>
@@ -433,9 +433,17 @@ export default function GrievanceFormPage() {
         )}
 
         <div className="flex gap-3 mt-2">
-          {step > 0 && (
+          {step > 0 ? (
             <button type="button" onClick={goBack} className="btn-secondary flex-1 !w-auto">
               {t("common.back")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigate("/worker/grievances")}
+              className="btn-secondary flex-1 !w-auto"
+            >
+              {t("common.cancel")}
             </button>
           )}
           {step < TOTAL_STEPS - 1 ? (

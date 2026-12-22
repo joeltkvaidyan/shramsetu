@@ -3,7 +3,7 @@ import { useId } from "react";
 /**
  * ShramSetu brand mark: a bridge over three supporting pillars, drawn as a
  * simple geometric SVG so it stays sharp at any size and never needs an extra
- * image request. `onDark` swaps the wordmark to white for green surfaces.
+ * image request. `onDark` swaps the wordmark to white for dark surfaces.
  */
 export function Logo({
   size = 40,
@@ -31,8 +31,8 @@ export function Logo({
       >
         <defs>
           <linearGradient id={`g-${gid}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#128653" />
-            <stop offset="100%" stopColor="#075C3B" />
+            <stop offset="0%" stopColor="#6366F1" />
+            <stop offset="100%" stopColor="#4338CA" />
           </linearGradient>
         </defs>
         <rect width="48" height="48" rx="13" fill={`url(#g-${gid})`} />
@@ -40,7 +40,7 @@ export function Logo({
         <path
           d="M9 25c4.5-6 10.5-9 15-9s10.5 3 15 9"
           fill="none"
-          stroke="#D9A441"
+          stroke="#FBBF24"
           strokeWidth="3.2"
           strokeLinecap="round"
         />
@@ -57,7 +57,7 @@ export function Logo({
         <span className="flex flex-col leading-tight">
           <span
             className={`font-display text-xl font-bold tracking-tight ${
-              onDark ? "text-white" : "text-brand-700 dark:text-brand-300"
+              onDark ? "text-white" : "text-ink"
             }`}
           >
             ShramSetu
@@ -65,7 +65,7 @@ export function Logo({
           {tagline && (
             <span
               className={`text-[11px] font-semibold tracking-wide ${
-                onDark ? "text-brand-100/80" : "text-ink-muted"
+                onDark ? "text-white/70" : "text-ink-muted"
               }`}
             >
               Connect • Support • Empower

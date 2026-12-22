@@ -25,6 +25,7 @@ import recordRoutes from "./routes/records.js";
 import idCardRoutes from "./routes/idCard.js";
 import insuranceRoutes from "./routes/insurance.js";
 import accountRoutes from "./routes/account.js";
+import schemeRoutes from "./routes/schemes.js";
 
 /**
  * The Express app, separated from bootstrap (DB connect + listen) so the
@@ -87,6 +88,7 @@ app.use("/api/v1/records", recordRoutes);
 app.use("/api/v1/id-card", idCardRoutes);
 app.use("/api/v1/insurance", insuranceRoutes);
 app.use("/api/v1/account", accountRoutes);
+app.use("/api/v1/schemes", schemeRoutes);
 
 // 404 for unknown API routes
 app.use("/api", (req, res) => res.status(404).json({ detail: "Not found" }));

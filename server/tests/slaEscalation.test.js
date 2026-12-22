@@ -60,7 +60,7 @@ async function makeGrievance(worker, over = {}) {
 }
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  mongod = await MongoMemoryServer.create({ instance: { launchTimeout: 60000 } });
   await mongoose.connect(mongod.getUri("shramsetu-sla"));
 
   const districtOfficial = await makeUser({

@@ -13,9 +13,8 @@ import {
   Star,
   Users,
 } from "lucide-react";
-import { employerApi, apiErrorDetail, httpStatus } from "../api/client";
+import { employerApi, apiErrorDetail, apiErrorMessage, httpStatus } from "../api/client";
 import { signOut } from "../api/session";
-import { apiErrorMessage } from "../api/client";
 import type { PublicWorker, PublicWorkersResponse } from "../types";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -382,9 +381,9 @@ export default function EmployerDashboardPage() {
   const filteredWorkers = useMemo(() => workers ?? [], [workers]);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-surface">
       {/* Header */}
-      <header className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-20">
+      <header className="glass sticky top-0 z-20 border-b border-line">
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-gradient-to-br from-brand-500 to-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-brand-600/25">
@@ -471,13 +470,13 @@ export default function EmployerDashboardPage() {
             <StatCard
               label="Avg. rating"
               value={stats.avgRating.toFixed(1)}
-              trend="community feedback"
+              hint="From community feedback"
               icon={<Star className="h-5 w-5 text-amber-500" />}
             />
             <StatCard
               label="My listings"
               value={myJobs?.length ?? "—"}
-              trend={accepted ? "open + closed" : "locked until review"}
+              hint={accepted ? "Open and closed" : "Locked until review"}
               icon={<Briefcase className="h-5 w-5 text-brand-500" />}
             />
           </StatGrid>
@@ -674,12 +673,10 @@ export default function EmployerDashboardPage() {
                 />
               </div>
               <div>
-                <h3 className="font-bold text-gray-900 dark:text-gray-100">
-                  Record attendance
-                </h3>
+                <h3 className="font-bold text-gray-900 dark:text-gray-100">Record attendance</h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  One day, many workers. Each ticked worker gets that day in their wage diary.
-                  A day already recorded is never overwritten.
+                  One day, many workers. Each ticked worker gets that day in their wage diary. A day
+                  already recorded is never overwritten.
                 </p>
               </div>
             </div>
@@ -748,9 +745,7 @@ export default function EmployerDashboardPage() {
                   <input
                     type="checkbox"
                     checked={Boolean(musterSelected[w.id])}
-                    onChange={(e) =>
-                      setMusterSelected((s) => ({ ...s, [w.id]: e.target.checked }))
-                    }
+                    onChange={(e) => setMusterSelected((s) => ({ ...s, [w.id]: e.target.checked }))}
                     className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
                   />
                   <span className="text-sm text-gray-900 dark:text-gray-100">{w.full_name}</span>
@@ -761,17 +756,15 @@ export default function EmployerDashboardPage() {
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-gray-400 max-w-lg">
-                You are declaring the wage. ShramSetu records it; the labour office does not
-                verify it here.
+                You are declaring the wage. ShramSetu records it; the labour office does not verify
+                it here.
               </p>
               <Button onClick={() => void submitMuster()} loading={musterBusy}>
                 Confirm attendance
               </Button>
             </div>
             {musterResult && (
-              <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400">
-                {musterResult}
-              </p>
+              <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400">{musterResult}</p>
             )}
           </Card>
         )}
@@ -838,8 +831,8 @@ export default function EmployerDashboardPage() {
               <span className="text-xs text-gray-400">{slipRequests.length}</span>
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              A worker asked for their Form V slip. Issuing it uses the payment already
-              recorded; if you cannot issue one, decline with a reason they can read.
+              A worker asked for their Form V slip. Issuing it uses the payment already recorded; if
+              you cannot issue one, decline with a reason they can read.
             </p>
             {slipRequests.map((request) =>
               request.engagement ? (

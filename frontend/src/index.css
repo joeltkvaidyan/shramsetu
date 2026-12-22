@@ -9,6 +9,8 @@
 html {
   /* Every rem in the app hangs off this: 17px base × the A/A+/A++ step. */
   font-size: calc(var(--font-base) * var(--text-scale));
+  /* Desktop sidebar width; AppShell updates it on collapse (84px rail). */
+  --app-sidebar-width: 16rem;
   -webkit-tap-highlight-color: transparent;
   scroll-behavior: smooth;
 }
@@ -25,8 +27,7 @@ body {
   letter-spacing: var(--tracking-body);
 }
 
-/* Nothing tappable may be smaller than 48px in either direction, including the
-   icon-only buttons that used to be 32px squares. */
+/* Nothing tappable may be smaller than 48px in either direction. */
 button,
 a[role="button"],
 [role="button"],
@@ -47,7 +48,7 @@ select {
   }
 }
 
-/* Headings and hero numerals get the display face automatically */
+/* Headings and hero numerals get tight tracking automatically */
 h1,
 h2,
 h3 {
@@ -70,6 +71,33 @@ h3 {
   .skeleton {
     @apply bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200 dark:from-gray-700 dark:via-gray-600 dark:to-gray-700;
     background-size: 200% 100%;
+  }
+  /* Glassmorphic sticky header (Linear/Vercel-style). */
+  .glass {
+    background-color: rgb(255 255 255 / 0.8);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    backdrop-filter: blur(12px) saturate(160%);
+  }
+  .dark .glass {
+    background-color: rgb(17 24 39 / 0.8);
+  }
+  /* Faint dot grid for hero / executive panels. */
+  .bg-dot-grid {
+    background-image: radial-gradient(rgb(148 163 184 / 0.28) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  /* Thin, quiet scrollbars for sidebars and tables. */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(148 163 184 / 0.45) transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: rgb(148 163 184 / 0.45);
   }
 }
 
@@ -161,46 +189,64 @@ button.btn-secondary:disabled {
 
 /* ── Buttons: large tap targets per accessibility spec ─────────────── */
 .btn-primary {
-  @apply w-full rounded-2xl bg-brand-600 px-6 py-4 text-lg font-semibold text-white
-    shadow-md shadow-brand-600/25 transition active:scale-[0.98] hover:bg-brand-700
-    hover:shadow-lg hover:shadow-brand-600/30 disabled:opacity-50 disabled:pointer-events-none;
+  @apply w-full rounded-xl bg-brand-600 px-5 py-3 text-base font-semibold text-white
+    shadow-sm shadow-brand-600/25 transition hover:bg-brand-700 active:scale-[0.98]
+    disabled:opacity-50 disabled:pointer-events-none;
 }
 
 .btn-secondary {
-  @apply w-full rounded-2xl border-2 border-brand-600 px-6 py-4 text-lg font-semibold text-brand-700
-    dark:text-brand-300 transition active:scale-[0.98] hover:bg-brand-50 dark:hover:bg-brand-900/40
-    disabled:opacity-50 disabled:pointer-events-none;
+  @apply w-full rounded-xl border border-line bg-surface-raised px-5 py-3 text-base font-semibold text-ink
+    shadow-sm transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700
+    active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
 }
 
 /* ── Surfaces ───────────────────────────────────────────────────────── */
 .card {
-  @apply rounded-2xl bg-white dark:bg-gray-800 shadow-card border border-gray-100 dark:border-gray-700/60 p-4;
+  @apply rounded-xl border border-line bg-surface-raised p-5 shadow-card;
 }
 
-/* Interactive variant adds lift + brand edge on hover */
+/* Interactive variant adds lift + indigo edge on hover */
 .card-interactive {
-  @apply cursor-pointer transition-all duration-200 hover:shadow-card-hover hover:-translate-y-0.5
-    hover:border-brand-200 dark:hover:border-brand-800;
+  @apply cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-200
+    hover:shadow-card-hover dark:hover:border-brand-800;
 }
 
-/* ── Inputs: soft inset field with brand focus ──────────────────────── */
+/* Executive panel: white surface, hairline border, rounded-xl, p-6 */
+.panel {
+  @apply rounded-xl border border-line bg-surface-raised p-6 shadow-card;
+}
+
+/* Consistent data-table styling for the management views. */
+.table-exec {
+  @apply w-full border-collapse text-left text-sm;
+}
+.table-exec thead th {
+  @apply border-b border-line bg-surface-sunken px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-ink-muted;
+}
+.table-exec tbody td {
+  @apply border-b border-line px-4 py-3 align-middle text-ink-secondary;
+}
+.table-exec tbody tr {
+  @apply transition-colors hover:bg-surface-sunken;
+}
+.table-exec tbody tr:last-child td {
+  @apply border-b-0;
+}
+
+/* ── Inputs: soft inset field with indigo focus ─────────────────────── */
 /* In `components`, not at the top level. Unlayered CSS outranks every layered
-   utility in Tailwind, so while this sat outside the layers its `px-4` silently
-   beat the `pl-10`/`pr-14` that pages add to make room for a `+91` prefix or a
-   mic button — the prefix and the placeholder then drew in the same pixels, and
-   a typed value slid underneath the icon. Utilities must be able to win here. */
+   utility in Tailwind, so utilities must be able to win here. */
 @layer components {
   .input-field {
-    @apply w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/80
-      px-4 py-3 text-base text-gray-900 dark:text-gray-100 placeholder:text-gray-400
-      shadow-sm transition focus:outline-none focus:ring-2 focus:ring-brand-500/60
-      focus:border-brand-500 focus:shadow-[0_0_0_4px_rgba(16,185,129,0.12)];
+    @apply w-full rounded-xl border border-line bg-surface-raised px-4 py-3 text-base text-ink
+      placeholder:text-ink-muted shadow-sm transition focus:border-brand-500 focus:outline-none
+      focus:ring-2 focus:ring-brand-500/40 focus:shadow-[0_0_0_4px_rgba(79,70,229,0.12)];
   }
 
   /* Selects get a custom chevron instead of the native one */
   select.input-field {
     appearance: none;
-    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.9rem center;
     padding-right: 2.5rem;

@@ -46,6 +46,7 @@ interface CardInsurance {
 interface CardData {
   worker_id: string | null;
   full_name: string;
+  has_photo?: boolean;
   occupation: string | null;
   years_of_experience: number | null;
   district: string | null;
@@ -127,6 +128,7 @@ export default function WorkerIdCardPage() {
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [offlineAt, setOfflineAt] = useState<number | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const { worker } = useAuth();
   const userKey = String(worker?.id ?? "anonymous");
 
@@ -178,7 +180,33 @@ export default function WorkerIdCardPage() {
     return () => {
       alive = false;
     };
-  }, [t]);
+  }, [t, userKey]);
+
+  // The photo comes from an authenticated endpoint, so fetch it as a blob and
+  // show it through a local object URL. A missing photo leaves the placeholder.
+  const hasPhoto = Boolean(card?.has_photo);
+  useEffect(() => {
+    if (!hasPhoto) {
+      setPhotoUrl(null);
+      return;
+    }
+    let alive = true;
+    let url: string | null = null;
+    api
+      .get("/id-card/photo", { responseType: "blob" })
+      .then((res) => {
+        if (!alive) return;
+        url = URL.createObjectURL(res.data as Blob);
+        setPhotoUrl(url);
+      })
+      .catch(() => {
+        if (alive) setPhotoUrl(null);
+      });
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [hasPhoto]);
 
   useEffect(() => {
     let alive = true;
@@ -262,19 +290,32 @@ export default function WorkerIdCardPage() {
             </div>
 
             <div className="flex items-start justify-between gap-3 px-4 pt-3">
-              <div className="min-w-0">
-                <p className="truncate text-lg font-bold text-gray-900 dark:text-gray-100">
-                  {card.full_name}
-                </p>
-                <p className="mt-0.5 font-mono text-sm font-semibold text-brand-700 dark:text-brand-400">
-                  {card.worker_id ?? "—"}
-                </p>
-                <div className="mt-2">
-                  <Badge tone={card.status === "accepted" ? "success" : "warning"}>
-                    {card.status === "accepted"
-                      ? t("idCard.accepted", "Verified worker")
-                      : t("idCard.pending", "Awaiting approval")}
-                  </Badge>
+              <div className="flex min-w-0 items-start gap-3">
+                {photoUrl ? (
+                  <img
+                    src={photoUrl}
+                    alt={t("idCard.photoAlt", "Photo of {name}", { name: card.full_name })}
+                    className="h-20 w-16 shrink-0 rounded-lg border border-gray-200 object-cover dark:border-gray-600"
+                  />
+                ) : (
+                  <div className="flex h-20 w-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-gray-300 bg-gray-50 text-[10px] text-gray-400 dark:border-gray-600 dark:bg-gray-800">
+                    {t("idCard.noPhoto", "No photo")}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="break-words text-base font-bold leading-tight text-gray-900 dark:text-gray-100">
+                    {card.full_name}
+                  </p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold text-brand-700 dark:text-brand-400">
+                    {card.worker_id ?? "—"}
+                  </p>
+                  <div className="mt-2">
+                    <Badge tone={card.status === "accepted" ? "success" : "warning"}>
+                      {card.status === "accepted"
+                        ? t("idCard.accepted", "Verified worker")
+                        : t("idCard.pending", "Awaiting approval")}
+                    </Badge>
+                  </div>
                 </div>
               </div>
 

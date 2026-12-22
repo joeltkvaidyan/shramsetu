@@ -73,7 +73,7 @@ export default function ApprovalsPanel() {
     <div className="space-y-4">
       {/* Status switch */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex bg-slate-800 rounded-xl p-1">
+        <div className="flex bg-surface-raised rounded-xl p-1">
           {(["pending", "accepted", "rejected"] as const).map((s) => (
             <button
               key={s}
@@ -82,7 +82,7 @@ export default function ApprovalsPanel() {
                 void load(s, search);
               }}
               className={`px-4 py-2 rounded-lg text-sm font-medium capitalize transition ${
-                status === s ? "bg-brand-600 text-white" : "text-slate-400 hover:text-white"
+                status === s ? "bg-brand-600 text-white" : "text-ink-muted hover:text-ink"
               }`}
             >
               {s} {data ? `(${data.counts[s]})` : ""}
@@ -96,7 +96,7 @@ export default function ApprovalsPanel() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && load()}
-          className="flex-1 min-w-[240px] bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="flex-1 min-w-[240px] input-field text-sm"
         />
         <button
           onClick={() => void load()}
@@ -107,15 +107,15 @@ export default function ApprovalsPanel() {
       </div>
 
       {error && (
-        <p className="text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded-xl p-3">
+        <p className="text-rose-700 dark:text-rose-300 text-sm border border-rose-200 bg-rose-50 rounded-xl p-3">
           {error}
         </p>
       )}
 
-      {!data && !error && <p className="text-slate-500 text-center py-8">Loading queue…</p>}
+      {!data && !error && <p className="text-ink-muted text-center py-8">Loading queue…</p>}
 
       {data && data.workers.length === 0 && (
-        <p className="text-slate-500 text-center py-8">
+        <p className="text-ink-muted text-center py-8">
           No {status} registrations in your jurisdiction.
         </p>
       )}
@@ -124,25 +124,27 @@ export default function ApprovalsPanel() {
         {data?.workers.map((w) => (
           <div
             key={w.id}
-            className="bg-slate-800/50 border border-slate-700 rounded-xl p-4 flex flex-wrap items-center gap-3"
+            className="bg-surface-raised border border-line rounded-xl p-4 flex flex-wrap items-center gap-3"
           >
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="font-mono text-blue-400 text-sm">{w.worker_id}</span>
+                <span className="font-mono text-brand-700 dark:text-brand-300 text-sm">
+                  {w.worker_id}
+                </span>
                 <span
                   className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     w.gov_approve_status === "pending"
-                      ? "bg-amber-500/20 text-amber-400"
+                      ? "bg-amber-50 text-amber-700"
                       : w.gov_approve_status === "accepted"
-                        ? "bg-green-500/20 text-green-400"
-                        : "bg-red-500/20 text-red-400"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-rose-50 text-rose-700"
                   }`}
                 >
                   {w.gov_approve_status}
                 </span>
               </div>
-              <p className="font-medium text-white mt-0.5">{w.full_name}</p>
-              <p className="text-slate-400 text-xs mt-0.5">
+              <p className="font-medium text-ink mt-0.5">{w.full_name}</p>
+              <p className="text-ink-muted text-xs mt-0.5">
                 {w.occupation?.replace(/_/g, " ") || "trade not recorded"} •{" "}
                 {w.current_district || "-"}, {w.current_state || "-"} • mobile {w.mobile_number}
               </p>
@@ -172,7 +174,7 @@ export default function ApprovalsPanel() {
       </div>
 
       {data && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-ink-muted">
           Acceptance is what lets a worker apply to job listings and appear in the public
           find-a-worker directory. Only workers inside your jurisdiction can be seen or decided
           here.

@@ -63,7 +63,7 @@ export default function ReviewQueue() {
               className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 xl:w-full xl:px-4 xl:py-3 ${
                 selected
                   ? "border-brand-300 bg-brand-50 text-brand-800 dark:border-brand-700 dark:bg-brand-900/30 dark:text-brand-200"
-                  : "border-slate-700 bg-slate-800 text-slate-200 hover:border-slate-600 hover:bg-slate-700"
+                  : "border-line bg-surface-raised text-ink-secondary hover:border-brand-200 hover:bg-surface-sunken"
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />

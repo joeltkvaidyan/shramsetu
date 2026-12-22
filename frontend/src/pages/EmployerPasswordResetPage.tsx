@@ -70,10 +70,12 @@ export default function EmployerPasswordResetPage() {
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-500 to-blue-600 flex items-center justify-center shadow-lg shadow-brand-600/25 mb-4">
             <KeyRound className="h-7 w-7 text-white" aria-hidden="true" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Forgot your password?</h2>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+            Forgot your password?
+          </h2>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Enter the mobile number on your employer account. We send a one-time code to that
-            number — whoever holds the phone can set a new password.
+            Enter the mobile number on your employer account. We send a one-time code to that number
+            — whoever holds the phone can set a new password.
           </p>
         </div>
 
@@ -105,7 +107,9 @@ export default function EmployerPasswordResetPage() {
                   Mobile number
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">+91</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                    +91
+                  </span>
                   <input
                     id="reset-mobile"
                     type="text"
@@ -180,7 +184,11 @@ export default function EmployerPasswordResetPage() {
                 </div>
               )}
 
-              <button type="submit" disabled={busy} className="btn-primary w-full shadow-glow-brand">
+              <button
+                type="submit"
+                disabled={busy}
+                className="btn-primary w-full shadow-glow-brand"
+              >
                 {busy ? (
                   <span className="flex items-center justify-center gap-2">
                     <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> Working…

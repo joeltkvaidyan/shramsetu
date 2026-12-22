@@ -45,7 +45,7 @@ async function makeUser(over = {}) {
 }
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  mongod = await MongoMemoryServer.create({ instance: { launchTimeout: 60000 } });
   await mongoose.connect(mongod.getUri("shramsetu-engagements"));
   // Build the unique indexes before any insert, or the duplicate-engagement
   // test would race index creation and pass for the wrong reason.

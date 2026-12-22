@@ -50,7 +50,7 @@ async function giveOtp(mobile, code, purpose = "login") {
 }
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  mongod = await MongoMemoryServer.create({ instance: { launchTimeout: 60000 } });
   await mongoose.connect(mongod.getUri("shramsetu-test"));
   await User.create({
     role: "worker",

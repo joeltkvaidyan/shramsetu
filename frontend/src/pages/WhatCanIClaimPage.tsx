@@ -126,7 +126,9 @@ export default function WhatCanIClaimPage() {
                         ) : (
                           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
-                        <span className="ml-1">{t(`claims.status.${entry.status}`, entry.status)}</span>
+                        <span className="ml-1">
+                          {t(`claims.status.${entry.status}`, entry.status)}
+                        </span>
                       </Badge>
                     </div>
                     {entry.notes && (
@@ -141,14 +143,17 @@ export default function WhatCanIClaimPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 break-all text-sm font-medium text-brand-700 dark:text-brand-300"
                     >
-                      {t("claims.openSource")} <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      {t("claims.openSource")}{" "}
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     </a>
                   </Card>
                 ))
               )}
 
               {withheld > 0 && (
-                <p className="text-xs text-ink-muted">{t("claims.withheld", { count: withheld })}</p>
+                <p className="text-xs text-ink-muted">
+                  {t("claims.withheld", { count: withheld })}
+                </p>
               )}
             </section>
           </>

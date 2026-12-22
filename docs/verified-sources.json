@@ -809,6 +809,46 @@
       "verified_at": "2026-11-03",
       "notes": "Fetched 2026-11-03. Since 1 July 2019: employer contributes 3.25% and employee 0.75% of wages. Employees with wages up to Rs 21,000/month are covered (Rs 25,000 for persons with disability). A wage up to Rs 176 per day exempts only the EMPLOYEE share — the employer contribution stays payable. Contribution periods: 1 April-30 September and 1 October-31 March; contributions payable within 15 days of the end of the month.",
       "url": "https://esic.gov.in/contribution"
+    },
+    {
+      "id": "roshni-ernakulam",
+      "category": "service",
+      "jurisdiction": "IN-KL",
+      "title": "Roshni Project — education support for children of migrant workers (Ernakulam district)",
+      "status": "verified",
+      "verified_at": "2026-12-18",
+      "notes": "Read 2026-12-18 from the Ernakulam district website. Launched October 2017 by the district administration with District Panchayat, Education Department, SSA and NGOs; extra morning classes to build Malayalam, English and Hindi skills with a breakfast component; delivered through participating schools. Availability varies by school and district. No fixed cash payment to parents is documented.",
+      "url": "https://ernakulam.nic.in/en/roshini"
+    },
+    {
+      "id": "shramik-bandhu-centres",
+      "category": "service",
+      "jurisdiction": "IN-KL",
+      "title": "Shramik Bandhu facilitation centres for migrant workers (Kerala Labour Department)",
+      "status": "verified",
+      "verified_at": "2026-12-18",
+      "notes": "Reporting (The Hindu, 18 November 2019) on the Kozhikode centre: the Labour Department opened exclusive facilitation centres named 'Shramik Bandhu' — third in the state after Thiruvananthapuram and Ernakulam. A facilitation/help service, not a cash benefit scheme. Labour Call Centre 1800 42555 214 and Citizen Call Centre 155300 are listed on lc.kerala.gov.in.",
+      "url": "https://www.thehindu.com/news/cities/kozhikode/facilitation-centre-for-migrants-opened/article30010159.ece"
+    },
+    {
+      "id": "digilocker-faq",
+      "category": "service",
+      "jurisdiction": "IN",
+      "title": "DigiLocker FAQs — sign-up, issued documents, consent and legal parity",
+      "status": "verified",
+      "verified_at": "2026-12-18",
+      "notes": "Read 2026-12-18 from the official DigiLocker FAQ page. MeitY / Digital India document wallet; sign-up with mobile or Aadhaar; issued documents at par with originals under Rule 9A of the Digital Locker Rules, 2016; consent-based sharing; CERT-In audited.",
+      "url": "https://www.digilocker.gov.in/web/about/faq"
+    },
+    {
+      "id": "umang-faq",
+      "category": "service",
+      "jurisdiction": "IN",
+      "title": "UMANG FAQs — registration, DigiLocker access and helpline 10505",
+      "status": "verified",
+      "verified_at": "2026-12-18",
+      "notes": "Read 2026-12-18 from the official UMANG FAQ page: register with mobile number + OTP and an MPIN; DigiLocker documents available inside UMANG; customer support 10505 (10 AM to 6 PM), customercare@umang.gov.in, live chat.",
+      "url": "https://web.umang.gov.in/help/faqs/list?index=1"
     }
   ],
   "excluded_claims": [

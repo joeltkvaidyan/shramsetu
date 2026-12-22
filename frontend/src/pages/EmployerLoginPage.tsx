@@ -99,7 +99,10 @@ export default function EmployerLoginPage() {
   };
 
   return (
-    <AuthShell title="Employer Login" subtitle="Find workers, see their number and call them about work">
+    <AuthShell
+      title="Employer Login"
+      subtitle="Find workers, see their number and call them about work"
+    >
       <div className="max-w-md mx-auto">
         <div className="flex flex-col items-center text-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-500 to-blue-600 flex items-center justify-center shadow-lg shadow-brand-600/25 mb-4">

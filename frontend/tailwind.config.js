@@ -18,8 +18,6 @@ export default {
           "system-ui",
           "sans-serif",
         ],
-        // Headings keep Inter: a second display face was 40 kB of download for
-        // a distinction most readers never noticed.
         display: [
           "Inter",
           "Noto Sans Devanagari",
@@ -32,10 +30,9 @@ export default {
         ],
       },
       colors: {
-        // Semantic layer. New components should reach for these, not for a
-        // numbered grey: `text-ink-muted` follows the theme, tokens.json and
-        // the contrast gate, while `text-gray-500` is a fixed hex that can
-        // silently fail contrast in one of the three themes.
+        // Semantic layer. New components reach for these, not for a numbered
+        // grey: `text-ink-muted` follows the theme, tokens.json and the
+        // contrast gate, while `text-gray-500` is a fixed hex.
         surface: {
           DEFAULT: "var(--color-surface)",
           raised: "var(--color-surface-raised)",
@@ -50,60 +47,59 @@ export default {
           DEFAULT: "var(--color-border)",
           strong: "var(--color-border-strong)",
         },
-        // Forest green ramp. 600 is the primary (#075c3b), 500 the emerald
-        // secondary (#128653); 300/400 are the dark-theme counterparts.
+        // Indigo ramp. 600 is the primary (#4f46e5), 500 the lighter step
+        // (#6366f1); 300/400 are the dark-theme counterparts.
         brand: {
-          50: "#ecf7f0",
-          100: "#d4edde",
-          200: "#a8dac0",
-          300: "#73c29d",
-          400: "#3fa578",
-          500: "#128653",
-          600: "#075c3b",
-          700: "#064c31",
-          800: "#053e29",
-          900: "#043220",
-          950: "#021e13",
+          50: "#eef2ff",
+          100: "#e0e7ff",
+          200: "#c7d2fe",
+          300: "#a5b4fc",
+          400: "#818cf8",
+          500: "#6366f1",
+          600: "#4f46e5",
+          700: "#4338ca",
+          800: "#3730a3",
+          900: "#312e81",
+          950: "#1e1b4b",
         },
-        // Soft green-tinted neutrals. Same lightness steps as Tailwind's grey
-        // so existing bg-gray-* / text-gray-* classes keep their meaning.
+        // Slate neutrals. Same lightness steps as Tailwind's grey so existing
+        // bg-gray-* / text-gray-* classes stay meaningful.
         gray: {
-          50: "#f8faf6",
-          100: "#f1f5f1",
-          200: "#e2eae3",
-          300: "#cbd8ce",
-          400: "#9cb0a3",
-          500: "#76897d",
-          600: "#5f7267",
-          700: "#4a5a51",
-          800: "#35423a",
-          900: "#232d27",
-          950: "#141b17",
+          50: "#f8fafc",
+          100: "#f1f5f9",
+          200: "#e2e8f0",
+          300: "#cbd5e1",
+          400: "#94a3b8",
+          500: "#64748b",
+          600: "#475569",
+          700: "#334155",
+          800: "#1e293b",
+          900: "#0f172a",
+          950: "#020617",
         },
-        // Dark green-charcoal steps for the government console.
+        // Same slate ramp, named for the executive console vocabulary.
         slate: {
-          50: "#f4f7f5",
-          100: "#e7eeea",
-          200: "#cfdcd4",
-          300: "#a9bfb2",
-          400: "#7e9788",
-          500: "#5f796b",
-          600: "#4a6155",
-          700: "#3a4e44",
-          800: "#26362e",
-          900: "#16261d",
-          950: "#0e1a14",
+          50: "#f8fafc",
+          100: "#f1f5f9",
+          200: "#e2e8f0",
+          300: "#cbd5e1",
+          400: "#94a3b8",
+          500: "#64748b",
+          600: "#475569",
+          700: "#334155",
+          800: "#1e293b",
+          900: "#0f172a",
+          950: "#020617",
         },
-        // Muted gold accent (#d9a441) — used sparingly for highlights,
-        // verified marks and premium moments.
+        // Amber accent, used sparingly for highlights and verified marks.
         gold: {
-          50: "#fdf8ec",
-          100: "#f9eeca",
-          200: "#f3dc98",
-          300: "#ecc261",
-          400: "#d9a441",
-          500: "#c18c2c",
-          600: "#9d6f1e",
+          50: "#fffbeb",
+          100: "#fef3c7",
+          200: "#fde68a",
+          300: "#fcd34d",
+          400: "#fbbf24",
+          500: "#f59e0b",
+          600: "#d97706",
         },
       },
       borderRadius: {
@@ -118,14 +114,14 @@ export default {
         tap: "var(--tap-min)",
       },
       boxShadow: {
-        "glow-brand": "0 0 24px -6px rgba(7, 92, 59, 0.4)",
-        "glow-brand-lg": "0 8px 40px -8px rgba(7, 92, 59, 0.45)",
+        "glow-brand": "0 0 24px -6px rgba(79, 70, 229, 0.4)",
+        "glow-brand-lg": "0 8px 40px -8px rgba(79, 70, 229, 0.45)",
         // Layered, soft "premium SaaS" elevations (Linear/Stripe-style).
-        card: "0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06)",
+        card: "0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06)",
         "card-hover":
-          "0 4px 8px -2px rgba(16, 24, 40, 0.04), 0 18px 32px -8px rgba(16, 24, 40, 0.14)",
-        lift: "0 2px 4px -2px rgba(16, 24, 40, 0.05), 0 12px 24px -6px rgba(16, 24, 40, 0.1)",
-        dock: "0 8px 40px -4px rgba(4, 40, 25, 0.22), 0 2px 8px -2px rgba(4, 40, 25, 0.12)",
+          "0 4px 10px -2px rgba(15, 23, 42, 0.05), 0 18px 32px -10px rgba(15, 23, 42, 0.14)",
+        lift: "0 2px 4px -2px rgba(15, 23, 42, 0.05), 0 14px 28px -8px rgba(15, 23, 42, 0.12)",
+        dock: "0 8px 40px -4px rgba(15, 23, 42, 0.16), 0 2px 8px -2px rgba(15, 23, 42, 0.08)",
         "ring-inner": "inset 0 1px 0 0 rgba(255, 255, 255, 0.08)",
       },
       keyframes: {

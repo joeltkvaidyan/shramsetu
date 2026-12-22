@@ -44,7 +44,7 @@ async function makeUser(over = {}) {
 }
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  mongod = await MongoMemoryServer.create({ instance: { launchTimeout: 60000 } });
   await mongoose.connect(mongod.getUri("shramsetu-evidence-loop"));
   await Engagement.init();
   await WorkerRating.init();

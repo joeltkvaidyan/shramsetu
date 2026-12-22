@@ -2,6 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { ChatMessage } from "../models/Document.js";
 import { User } from "../models/User.js";
+import { WorkerSchemeRecommendation, GovernmentScheme } from "../models/Scheme.js";
 import { authenticate, requireWorker } from "../middleware/auth.js";
 import { config } from "../config.js";
 import { validateAudioUpload } from "../utils/fileValidation.js";
@@ -126,6 +127,35 @@ router.post("/ask", authenticate, requireWorker, requireAiConsent, async (req, r
   } catch (err) {
     console.warn("[chat/ask] ai-service unavailable:", err.message);
     payload = unavailableAnswer(language);
+  }
+
+  // Recommend relevant schemes from the worker's own saved eligibility results.
+  // This only reads what the eligibility checker already worked out — the
+  // assistant does not guess eligibility in chat. Best-effort: a failure here
+  // must never break the chat answer.
+  try {
+    const recs = await WorkerSchemeRecommendation.find({
+      worker_id: req.userId,
+      status: { $in: ["eligible", "possibly_eligible"] },
+    })
+      .sort({ generated_at: -1 })
+      .limit(3)
+      .lean();
+    if (recs.length) {
+      const schemes = await GovernmentScheme.find({
+        _id: { $in: recs.map((r) => r.scheme_id) },
+        is_active: true,
+      }).select("slug name short_name level").lean();
+      const byId = new Map(schemes.map((s) => [String(s._id), s]));
+      payload.recommended_schemes = recs
+        .map((r) => {
+          const s = byId.get(String(r.scheme_id));
+          return s ? { slug: s.slug, name: s.name, level: s.level, status: r.status } : null;
+        })
+        .filter(Boolean);
+    }
+  } catch (err) {
+    console.warn("[chat/ask] scheme recommendation skipped:", err.message);
   }
 
   await ChatMessage.create({ user_id: req.userId, role: "assistant", content: payload.answer, language, meta: payload });

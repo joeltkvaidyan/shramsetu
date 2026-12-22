@@ -226,9 +226,7 @@ export interface EstablishmentPatternsResponse {
   notice: string;
 }
 
-export async function govGetEstablishmentPatterns(
-  min = 2,
-): Promise<EstablishmentPatternsResponse> {
+export async function govGetEstablishmentPatterns(min = 2): Promise<EstablishmentPatternsResponse> {
   const { data } = await govApi.get(`/government/establishment-patterns`, {
     params: { min },
   });

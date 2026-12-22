@@ -39,7 +39,7 @@ Supported languages: **English, Hindi, Bengali, Telugu, Tamil, Malayalam**.
 The public homepage (`/`) is a redesigned landing page with the ShramSetu
 brand mark, hero imagery (`frontend/public/images/`), service highlights,
 scheme and help sections, language selector and links to the existing role
-picker. Signed-in workers get a shared forest-green sidebar shell
+picker. Signed-in workers get a shared sidebar shell
 (`frontend/src/components/layout/AppShell.tsx`, desktop and tablet) plus the
 existing bottom dock on mobile; the worker dashboard adds a Digital Worker ID
 card, quick services, recent activity and an AI assistant card. Login screens
@@ -48,8 +48,39 @@ tab and adds a desktop sidebar and a real monthly worker-registration chart
 (`monthly_registrations` from `GET /government/dashboard/stats`).
 
 Colours follow the design tokens in `frontend/src/design/tokens.css`:
-primary `#075C3B`, emerald `#128653`, muted gold `#D9A441`, warm off-white
-`#F8FAF6`, white cards, charcoal text. The contrast gate checks these tokens.
+indigo brand `#4F46E5`, slate ink `#0F172A`, slate off-white surfaces
+`#F8FAFC`, white cards with `#E2E8F0` borders. The contrast gate checks these
+tokens in the light, dark and high-contrast themes.
+
+### Welfare schemes hub
+
+Workers reach the schemes hub from the sidebar (`/worker/schemes`,
+`/worker/eligibility`, `/worker/scheme-assistance`):
+
+- **Scheme list and detail** — 15 seeded central and Kerala schemes with
+  benefits, required documents, application steps, official links, uploaded
+  documents and a `last_verified_at` date. Workers can bookmark schemes.
+- **Eligibility checker** — a rule-based engine
+  (`server/src/services/eligibility.js`) compares the worker's answers with
+  the stored scheme rules and returns `eligible`, `possibly_eligible`,
+  `more_info` or `not_eligible`. It never guarantees approval: a passing
+  result is labelled "Appears eligible" and carries a disclaimer. Answers are
+  limited to age, employment category, income and yes/no facts (no Aadhaar
+  or bank numbers); the server drops unknown keys and saves the latest result
+  privately to the worker's account.
+- **Application tracker and assistance** — a worker can track their own
+  application checklist, status, reference number and notes, and send an
+  assistance request to a labour office. ShramSetu never submits anything to
+  a government portal; the worker records what they did.
+- **Government console "Schemes" tab** — overview counts, scheme list,
+  assistance requests and applications. Worker data on these routes is
+  jurisdiction-scoped with the same fail-closed rule as every other
+  government list, and scheme edits write both the scheme change log and the
+  audit hash chain.
+
+Every seeded scheme is marked `integration_status: no_public_api`: no public
+API exists to check eligibility or application status, so the app does not
+pretend to call one.
 
 ## Architecture (polyglot microservices)
 
@@ -177,8 +208,8 @@ production database created by this code.
 
 | Suite | Command | Covers |
 |---|---|---|
-| Server unit/security | `cd server && npm test` | 393 tests: scoping, ownership, upload crypto, document-wallet PIN (scrypt, lockout, wallet tokens), cookie sessions (httpOnly, CSRF, refresh rotation/reuse, logout revocation, one role probe, idempotent grievance/wage submissions), rate limits, trust proxy, auth hardening, wage parity (incl. paid-day lock), superadmin officials monitoring, employer acceptance gate, job posting and applicant consent-reveal, citizen service requests, engagement loop (offer → accept → confirm shift → payment) with its transition and diary rules, insurance records (expiry-derived status, masking, jurisdiction-scoped verification, one warning per policy, CSV scope), SLA escalation (one rung per sweep, no duplicate escalation, grace window, scoped overdue view), notification fan-out and its SMS opt-in, SMS budget, DPDP consent/export/erasure, audit hash chain, establishment patterns, batch muster confirm |
-| Frontend unit/component | `cd frontend && npm test` | 190 tests: idempotency keys (retry reuses, success resets), offline queue replay decisions, session module (CSRF echo, single silent refresh, one role probe, no token storage), role guard states, wallet unlock/idle-lock behaviour, offline-cache AES-GCM round trip and LRU, auth-gate routing, status badge a11y, i18n bundle parity |
+| Server unit/security | `cd server && npm test` | 426 tests: scoping, ownership, upload crypto, document-wallet PIN (scrypt, lockout, wallet tokens), cookie sessions (httpOnly, CSRF, refresh rotation/reuse, logout revocation, one role probe, idempotent grievance/wage submissions), rate limits, trust proxy, auth hardening, wage parity (incl. paid-day lock), superadmin officials monitoring, employer acceptance gate, job posting and applicant consent-reveal, citizen service requests, engagement loop (offer → accept → confirm shift → payment) with its transition and diary rules, insurance records (expiry-derived status, masking, jurisdiction-scoped verification, one warning per policy, CSV scope), SLA escalation (one rung per sweep, no duplicate escalation, grace window, scoped overdue view), notification fan-out and its SMS opt-in, SMS budget, DPDP consent/export/erasure, audit hash chain, establishment patterns, batch muster confirm, welfare schemes hub (eligibility outcomes and disclaimer, answer whitelist, saved schemes, application tracker and history, assistance requests, official-only management, jurisdiction-scoped worker data) |
+| Frontend unit/component | `cd frontend && npm test` | 196 tests: idempotency keys (retry reuses, success resets), offline queue replay decisions, session module (CSRF echo, single silent refresh, one role probe, no token storage), role guard states, wallet unlock/idle-lock behaviour, offline-cache AES-GCM round trip and LRU, auth-gate routing, status badge a11y, i18n bundle parity, scheme list save/retry, eligibility status and disclaimer localization |
 | AI service | `cd ai-service && venv/Scripts/python -m pytest` | 92 tests: corpus integrity, loader, RAG contract, PII, prompt injection, cold-start readiness, STT transcribe regression |
 | End-to-end checks | `cd server && npm run verify` | 34 live checks across both services (incl. wage round trip, paid-day lock, SOS route removed, officials monitoring). Expects the seeded demo dataset — after registering test workers run `npm run demo:reset` or the seed-count checks fail. A check that needs an external provider we have no working key for prints `SKIP` with the reason instead of silently disappearing, and is never counted as a pass |
 | RAG eval harness | `venv/Scripts/python eval/run_eval.py` | hit@1/hit@3, retrieval refusals, per-language → `eval/RESULTS.md` |
@@ -349,8 +380,8 @@ cmd //c "npm run test:direct"                    # or hand it to cmd
 ```
 
 All three forms exit non-zero when a test fails; `test:direct` does not swallow
-the status. Confirmed counts at the time of writing: **server 393/393**,
-**frontend 190/190**.
+the status. Confirmed counts at the time of writing: **server 426/426**,
+**frontend 196/196**.
 
 ### Privacy rights, retention and the audit chain
 

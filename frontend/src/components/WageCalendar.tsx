@@ -149,7 +149,7 @@ export function WageCalendar({ month, entries, onSelectDay, selectedDay }: WageC
                 ${
                   status
                     ? STATUS_CELL[status]
-                    : "border-line/60 bg-surface-sunken text-ink-muted hover:border-brand-400"
+                    : "border-line bg-surface-sunken text-ink-muted hover:border-brand-400"
                 }
                 ${isSelected ? "ring-2 ring-brand-600 ring-offset-1" : ""}`}
             >

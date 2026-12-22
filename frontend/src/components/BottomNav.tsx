@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { motion } from "framer-motion";
 import { Home, FileText, Megaphone, Bell, IndianRupee } from "lucide-react";
 import { api } from "../api/client";
+import { EASE } from "../lib/motion";
 
 /**
  * Five destinations, not six.
  *
  * Six tabs at 48px each do not fit a 320px phone once the labels are in Tamil or
  * Malayalam, and a sixth tab made every one of them smaller without making any
- * of them easier to reach. Chat moved to the biggest card on the home screen,
- * settings to its own tile, and the badge moved with alerts because the inbox is
- * reachable from nowhere else.
+ * of them easier to reach.
  */
 const items = [
   { to: "/worker/dashboard", Icon: Home, key: "nav.home" as const, short: "Home" },
@@ -52,7 +52,7 @@ export function BottomNav() {
       data-testid="bottom-nav"
       /* A dock flush with the bottom edge, not a floating pill: the pill covered
          the last row of every list, and a sticky summary bar had nowhere to sit. */
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface safe-area-bottom lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface-raised backdrop-blur safe-area-bottom lg:hidden"
     >
       <div className="mx-auto max-w-md">
         <div className="flex justify-around">
@@ -61,7 +61,7 @@ export function BottomNav() {
               key={to}
               to={to}
               className={({ isActive }) =>
-                `relative flex min-h-tap flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-xs font-semibold transition-colors ${
+                `relative flex min-h-tap min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-xs font-semibold transition-colors ${
                   isActive
                     ? "text-brand-700 dark:text-brand-300"
                     : "text-ink-muted hover:text-ink-secondary"
@@ -71,25 +71,26 @@ export function BottomNav() {
               {({ isActive }) => (
                 <>
                   <span className="relative flex items-center justify-center px-3.5 py-1">
+                    {isActive && (
+                      <motion.span
+                        layoutId="bottomnav-active-pill"
+                        className="absolute inset-0 rounded-xl bg-brand-50 dark:bg-brand-900/40"
+                        transition={{ duration: 0.22, ease: EASE }}
+                        aria-hidden="true"
+                      />
+                    )}
                     <Icon
-                      className="h-[21px] w-[21px]"
+                      className="relative z-10 h-[21px] w-[21px]"
                       strokeWidth={isActive ? 2.25 : 1.75}
                       aria-hidden="true"
                     />
                     {badge && unread > 0 && (
-                      <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center leading-none ring-2 ring-white dark:ring-gray-900">
+                      <span className="absolute -right-1 -top-1 z-10 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-gray-900">
                         {unread > 9 ? "9+" : unread}
                       </span>
                     )}
                   </span>
-                  {/* Short, dedicated nav.* labels — NOT the page-title keys these
-                  used to borrow (e.g. dashboard.welcome = "Welcome",
-                  dashboard.aiChatbot = "AI Welfare Assistant"), which were both
-                  semantically wrong for a tab label and far too long to fit
-                  here, especially in longer scripts (Bengali/Tamil/Telugu/
-                  Malayalam). Still truncates as a last-resort safety net, not
-                  as the primary fix. */}
-                  <span className="max-w-[68px] truncate text-center leading-tight">
+                  <span className="w-full max-w-[68px] truncate text-center leading-tight">
                     {t(key, short)}
                   </span>
                 </>

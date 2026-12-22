@@ -40,6 +40,10 @@ import WorkerRequestsPage from "./pages/WorkerRequestsPage";
 import WorkerIdCardPage from "./pages/WorkerIdCardPage";
 import VerifyWorkerPage from "./pages/VerifyWorkerPage";
 import WhatCanIClaimPage from "./pages/WhatCanIClaimPage";
+import GovernmentSchemesPage from "./pages/GovernmentSchemesPage";
+import SchemeDetailPage from "./pages/SchemeDetailPage";
+import EligibilityCheckerPage from "./pages/EligibilityCheckerPage";
+import SchemeAssistancePage from "./pages/SchemeAssistancePage";
 
 export default function App() {
   return (
@@ -161,6 +165,38 @@ export default function App() {
           element={
             <RoleRoute role="worker">
               <WhatCanIClaimPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/worker/schemes"
+          element={
+            <RoleRoute role="worker">
+              <GovernmentSchemesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/worker/schemes/:slug"
+          element={
+            <RoleRoute role="worker">
+              <SchemeDetailPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/worker/eligibility"
+          element={
+            <RoleRoute role="worker">
+              <EligibilityCheckerPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/worker/scheme-assistance"
+          element={
+            <RoleRoute role="worker">
+              <SchemeAssistancePage />
             </RoleRoute>
           }
         />

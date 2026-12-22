@@ -50,7 +50,11 @@ export default function GrievanceListPage() {
         </div>
 
         {/* Status tabs */}
-        <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by status">
+        <div
+          className="mb-4 flex gap-2 overflow-x-auto pb-1"
+          role="group"
+          aria-label="Filter by status"
+        >
           {[
             { key: "", label: t("grievance.allStatus") },
             { key: "submitted", label: t("grievance.status.submitted") },

@@ -75,7 +75,7 @@ function cookieValue(res, name) {
 }
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  mongod = await MongoMemoryServer.create({ instance: { launchTimeout: 60000 } });
   await mongoose.connect(mongod.getUri("shramsetu-test"));
 });
 

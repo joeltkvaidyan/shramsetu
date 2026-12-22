@@ -86,6 +86,7 @@ export interface ChatAnswer {
   grounded: boolean;
   system_error?: boolean;
   sources?: ChatAnswerSource[];
+  recommended_schemes?: { slug: string; name: string; level: string; status: string }[];
 }
 
 export interface ChatHistoryItem {

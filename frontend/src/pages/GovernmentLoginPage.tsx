@@ -109,9 +109,8 @@ export default function GovernmentLoginPage() {
         </button>
       </form>
       <p className="mt-5 border-t border-line pt-4 text-xs leading-relaxed text-ink-muted">
-        Admin accounts are provisioned via BOOTSTRAP_ADMIN_EMPLOYEE_ID /
-        BOOTSTRAP_ADMIN_PASSWORD on the server (see .env.example), or by a superadmin through
-        /auth/government/register.
+        Admin accounts are provisioned via BOOTSTRAP_ADMIN_EMPLOYEE_ID / BOOTSTRAP_ADMIN_PASSWORD on
+        the server (see .env.example), or by a superadmin through /auth/government/register.
       </p>
     </AuthShell>
   );

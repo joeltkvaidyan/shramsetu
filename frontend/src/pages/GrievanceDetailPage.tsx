@@ -2,7 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Screen } from "../components/Screen";
-import { Clock, FileText, Image as ImageIcon, Loader2, SendHorizontal, Volume2 } from "lucide-react";
+import {
+  Clock,
+  FileText,
+  Image as ImageIcon,
+  Loader2,
+  SendHorizontal,
+  Volume2,
+} from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { speak, speechSupported } from "../services/speak";
 import { GrievanceStatusBadge } from "../components/GrievanceStatusBadge";
@@ -32,6 +39,7 @@ export default function GrievanceDetailPage() {
   const [showReopen, setShowReopen] = useState(false);
   const [reopenNote, setReopenNote] = useState("");
   const [resolutionError, setResolutionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -54,6 +62,7 @@ export default function GrievanceDetailPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setActionError(null);
     try {
       const form = new FormData();
       form.append("file", file);
@@ -61,8 +70,8 @@ export default function GrievanceDetailPage() {
         headers: { "Content-Type": "multipart/form-data" },
       });
       await load();
-    } catch {
-      alert(t("common.error"));
+    } catch (err) {
+      setActionError(apiErrorDetail(err) || t("common.error"));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -70,16 +79,24 @@ export default function GrievanceDetailPage() {
   };
 
   const handleDeleteAttachment = async (attachmentId: number) => {
-    await api.delete(`/grievances/${id}/attachments/${attachmentId}`);
-    load();
+    setActionError(null);
+    try {
+      await api.delete(`/grievances/${id}/attachments/${attachmentId}`);
+      await load();
+    } catch (err) {
+      setActionError(apiErrorDetail(err) || t("common.error"));
+    }
   };
 
   const handleWithdraw = async () => {
     if (!window.confirm(t("grievance.withdrawConfirm"))) return;
     setWithdrawing(true);
+    setActionError(null);
     try {
       await api.post(`/grievances/${id}/withdraw`, {});
       await load();
+    } catch (err) {
+      setActionError(apiErrorDetail(err) || t("common.error"));
     } finally {
       setWithdrawing(false);
     }
@@ -88,12 +105,13 @@ export default function GrievanceDetailPage() {
   const handleAddComment = async () => {
     if (!commentText.trim()) return;
     setSubmittingComment(true);
+    setActionError(null);
     try {
       await api.post(`/grievances/${id}/comments`, { content: commentText });
       setCommentText("");
       await load();
-    } catch {
-      alert(t("common.error"));
+    } catch (err) {
+      setActionError(apiErrorDetail(err) || t("common.error"));
     } finally {
       setSubmittingComment(false);
     }
@@ -120,6 +138,7 @@ export default function GrievanceDetailPage() {
   const handleSubmitFeedback = async () => {
     if (feedbackRating === 0) return;
     setSubmittingFeedback(true);
+    setActionError(null);
     try {
       await api.post(`/grievances/${id}/feedback`, {
         rating: feedbackRating,
@@ -128,7 +147,7 @@ export default function GrievanceDetailPage() {
       setShowFeedback(false);
       await load();
     } catch (err) {
-      alert(apiErrorDetail(err) || t("common.error"));
+      setActionError(apiErrorDetail(err) || t("common.error"));
     } finally {
       setSubmittingFeedback(false);
     }
@@ -166,6 +185,14 @@ export default function GrievanceDetailPage() {
 
   return (
     <Screen title={grievance.complaint_number} onBack={() => navigate("/worker/grievances")}>
+      {actionError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300"
+        >
+          {actionError}
+        </p>
+      )}
       <div className="card mb-4">
         <div className="flex items-start justify-between gap-2 mb-2">
           <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">
@@ -203,59 +230,62 @@ export default function GrievanceDetailPage() {
       {/* The worker's deadline clock. The office already sees the SLA; without
           this, the person waiting is the only one who cannot tell whether the
           deadline has passed. */}
-      {canModify && grievance.days_since_filed !== null && grievance.days_since_filed !== undefined && (
-        <div
-          className={`card mb-4 border-l-4 ${
-            grievance.sla_overdue ? "border-red-500" : "border-brand-500"
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-ink">
-                {t("grievance.clockFiled", { days: grievance.days_since_filed })}
-              </p>
-              {grievance.sla_overdue ? (
-                <p className="mt-1 text-sm text-red-700 dark:text-red-300">
-                  {t("grievance.clockOverdue", {
-                    days: Math.abs(grievance.days_to_deadline ?? 0),
-                  })}
+      {canModify &&
+        grievance.days_since_filed !== null &&
+        grievance.days_since_filed !== undefined && (
+          <div
+            className={`card mb-4 border-l-4 ${
+              grievance.sla_overdue ? "border-red-500" : "border-brand-500"
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-ink">
+                  {t("grievance.clockFiled", { days: grievance.days_since_filed })}
                 </p>
-              ) : grievance.days_to_deadline !== null && grievance.days_to_deadline !== undefined ? (
-                <p className="mt-1 text-sm text-ink-secondary">
-                  {t("grievance.clockDue", { days: grievance.days_to_deadline })}
-                </p>
-              ) : null}
-              {grievance.escalated && (
-                <p className="mt-1 text-xs font-semibold text-ink-muted">
-                  {t("grievance.clockEscalated")}
-                </p>
-              )}
-              {speechSupported() && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="mt-2"
-                  onClick={() =>
-                    speak(
-                      `${grievance.subject}. ${t(
-                        `grievance.status.${grievance.status}`,
-                        grievance.status,
-                      )}. ${t("grievance.clockFiled", {
-                        days: grievance.days_since_filed,
-                      })}`,
-                      i18n.language || "en",
-                    )
-                  }
-                >
-                  <Volume2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                  {t("grievance.readStatus")}
-                </Button>
-              )}
+                {grievance.sla_overdue ? (
+                  <p className="mt-1 text-sm text-red-700 dark:text-red-300">
+                    {t("grievance.clockOverdue", {
+                      days: Math.abs(grievance.days_to_deadline ?? 0),
+                    })}
+                  </p>
+                ) : grievance.days_to_deadline !== null &&
+                  grievance.days_to_deadline !== undefined ? (
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    {t("grievance.clockDue", { days: grievance.days_to_deadline })}
+                  </p>
+                ) : null}
+                {grievance.escalated && (
+                  <p className="mt-1 text-xs font-semibold text-ink-muted">
+                    {t("grievance.clockEscalated")}
+                  </p>
+                )}
+                {speechSupported() && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() =>
+                      speak(
+                        `${grievance.subject}. ${t(
+                          `grievance.status.${grievance.status}`,
+                          grievance.status,
+                        )}. ${t("grievance.clockFiled", {
+                          days: grievance.days_since_filed,
+                        })}`,
+                        i18n.language || "en",
+                      )
+                    }
+                  >
+                    <Volume2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    {t("grievance.readStatus")}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
       {/* Outcome check. The office marked this resolved; only the worker can say
           whether the problem is actually gone. Confirming is final; sending it

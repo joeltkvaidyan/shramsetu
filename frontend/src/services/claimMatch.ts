@@ -69,7 +69,11 @@ export interface ClaimMatch {
 
 export function matchClaims(
   entries: RegistryEntry[],
-  { cards = [], workType = "other", limit = 12 }: { cards?: ClaimCard[]; workType?: WorkType; limit?: number },
+  {
+    cards = [],
+    workType = "other",
+    limit = 12,
+  }: { cards?: ClaimCard[]; workType?: WorkType; limit?: number },
 ): ClaimMatch {
   const keywords = new Set<string>([
     ...ALWAYS_KEYWORDS,

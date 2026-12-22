@@ -199,8 +199,8 @@ export default function CitizenDashboardPage() {
   const activeCount = requests?.filter((r) => r.status === "accepted").length ?? 0;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      <header className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-20">
+    <div className="min-h-screen bg-surface">
+      <header className="glass sticky top-0 z-20 border-b border-line">
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-gradient-to-br from-brand-500 to-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-brand-600/25">

@@ -590,7 +590,11 @@ export default function DocumentWalletPage() {
 
         {!loading && !loadError && documents.length > 0 && (
           <div className="mb-4 space-y-2">
-            <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Document category">
+            <div
+              className="flex gap-2 overflow-x-auto pb-1"
+              role="group"
+              aria-label="Document category"
+            >
               {[
                 { key: "all", label: "All" },
                 { key: "aadhaar", label: "Aadhaar" },
@@ -668,59 +672,61 @@ export default function DocumentWalletPage() {
               </Button>
             }
           />
-        ) : (() => {
-          const filtered = documents.filter((doc) => {
-            if (categoryFilter !== "all" && docCategory(doc.display_name) !== categoryFilter) {
-              return false;
-            }
-            if (availabilityFilter === "offline" && !cachedIds.has(doc.id)) return false;
-            if (availabilityFilter === "online" && cachedIds.has(doc.id)) return false;
-            return true;
-          });
-          if (filtered.length === 0) {
-            return (
-              <EmptyState
-                icon={FileText}
-                title={t("documents.noDocuments")}
-                description="No documents match these filters. Try another category."
-                action={
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setCategoryFilter("all");
-                      setAvailabilityFilter("all");
-                    }}
-                  >
-                    Clear filters
-                  </Button>
-                }
-              />
-            );
-          }
-          return (
-            <div className="grid gap-3 pb-10 sm:grid-cols-2">
-              {filtered.map((doc) => (
-                <DocumentCard
-                  key={doc.id}
-                  doc={doc}
-                  isCached={cachedIds.has(doc.id)}
-                  isCaching={caching === doc.id}
-                  onDownload={handleDownload}
-                  onCache={handleCacheForOffline}
-                  onRemoveCache={handleRemoveFromCache}
-                  onViewCached={handleViewCached}
-                  onRename={(d) => {
-                    setRenameDoc(d);
-                    setRenameValue(d.display_name);
-                  }}
-                  onDelete={setDeleteDoc}
-                  t={t}
+        ) : (
+          (() => {
+            const filtered = documents.filter((doc) => {
+              if (categoryFilter !== "all" && docCategory(doc.display_name) !== categoryFilter) {
+                return false;
+              }
+              if (availabilityFilter === "offline" && !cachedIds.has(doc.id)) return false;
+              if (availabilityFilter === "online" && cachedIds.has(doc.id)) return false;
+              return true;
+            });
+            if (filtered.length === 0) {
+              return (
+                <EmptyState
+                  icon={FileText}
+                  title={t("documents.noDocuments")}
+                  description="No documents match these filters. Try another category."
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setCategoryFilter("all");
+                        setAvailabilityFilter("all");
+                      }}
+                    >
+                      Clear filters
+                    </Button>
+                  }
                 />
-              ))}
-            </div>
-          );
-        })()}
+              );
+            }
+            return (
+              <div className="grid gap-3 pb-10 sm:grid-cols-2">
+                {filtered.map((doc) => (
+                  <DocumentCard
+                    key={doc.id}
+                    doc={doc}
+                    isCached={cachedIds.has(doc.id)}
+                    isCaching={caching === doc.id}
+                    onDownload={handleDownload}
+                    onCache={handleCacheForOffline}
+                    onRemoveCache={handleRemoveFromCache}
+                    onViewCached={handleViewCached}
+                    onRename={(d) => {
+                      setRenameDoc(d);
+                      setRenameValue(d.display_name);
+                    }}
+                    onDelete={setDeleteDoc}
+                    t={t}
+                  />
+                ))}
+              </div>
+            );
+          })()
+        )}
       </Screen>
 
       {/* Rename dialog */}

@@ -3,13 +3,13 @@ import { forwardRef, type HTMLAttributes } from "react";
 export interface StatCardProps extends HTMLAttributes<HTMLDivElement> {
   label: string;
   value: string | number;
-  trend?: string;
-  trendPositive?: boolean;
+  /** Short factual caption shown under the value (never a trend claim). */
+  hint?: string;
   icon?: React.ReactNode;
 }
 
 export const StatCard = forwardRef<HTMLDivElement, StatCardProps>(function StatCard(
-  { label, value, trend, trendPositive = true, icon, className = "", children, ...rest },
+  { label, value, hint, icon, className = "", children, ...rest },
   ref,
 ) {
   return (
@@ -29,16 +29,8 @@ export const StatCard = forwardRef<HTMLDivElement, StatCardProps>(function StatC
               </span>
             )}
           </div>
-          {trend && (
-            <p
-              className={`text-xs font-semibold mt-1.5 ${
-                trendPositive
-                  ? "text-green-600 dark:text-green-400"
-                  : "text-red-600 dark:text-red-400"
-              } flex items-center gap-1`}
-            >
-              {trendPositive ? "▲" : "▼"} {trend}
-            </p>
+          {hint && (
+            <p className="text-xs font-medium mt-1.5 text-gray-500 dark:text-gray-400">{hint}</p>
           )}
         </div>
         {icon && (
@@ -56,9 +48,5 @@ export interface StatGridProps {
 }
 
 export function StatGrid({ children }: StatGridProps) {
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-      {children}
-    </div>
-  );
+  return <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">{children}</div>;
 }

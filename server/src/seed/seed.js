@@ -1,8 +1,33 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { User } from "../models/User.js";
 import { Grievance } from "../models/Grievance.js";
 import { JobPosting } from "../models/JobPosting.js";
 import { PushNotification, WorkerNotification } from "../models/Notification.js";
 import { hashPassword } from "../utils/crypto.js";
+import { config } from "../config.js";
+import { seedSchemes } from "./schemes.js";
+
+const SEED_PHOTO_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "photos");
+
+/**
+ * Give a seeded worker their sample ID photo: copy the bundled portrait into
+ * the upload directory and point profile_photo_path at it. Photos are
+ * create-if-missing, so a re-run never overwrites a photo the worker changed.
+ */
+async function seedWorkerPhoto(user, mobile) {
+  const source = path.join(SEED_PHOTO_DIR, `${mobile}.jpg`);
+  if (!fs.existsSync(source)) return;
+  const key = `${user._id}-profile`;
+  const dest = path.join(config.uploadDir, key);
+  await fs.promises.mkdir(config.uploadDir, { recursive: true });
+  if (!fs.existsSync(dest)) await fs.promises.copyFile(source, dest);
+  if (user.profile_photo_path !== key) {
+    user.profile_photo_path = key;
+    await user.save();
+  }
+}
 
 export const DEMO_WORKER_PW = "Worker@123";
 
@@ -99,6 +124,16 @@ const WORKERS = [
   { name: "Priya Chatterjee", mobile: "9555500108", gender: "female", occupation: "security_guard", state: "Kerala", district: "Thiruvananthapuram", city: "Kazhakootam", nativeState: "West Bengal", nativeDistrict: "Kolkata", lang: "bn", exp: 2 },
   { name: "Suresh Yadav", mobile: "9555500109", gender: "male", occupation: "street_vendor", state: "Kerala", district: "Thrissur", city: "Thrissur", nativeState: "Uttar Pradesh", nativeDistrict: "Lucknow", lang: "hi", exp: 7 },
   { name: "Meena Kumari", mobile: "9555500110", gender: "female", occupation: "construction", state: "Tamil Nadu", district: "Coimbatore", city: "Saravanampatti", nativeState: "Rajasthan", nativeDistrict: "Jaipur", lang: "hi", exp: 1 },
+  { name: "Arjun Nair", mobile: "9555500111", gender: "male", occupation: "construction", state: "Kerala", district: "Ernakulam", city: "Kochi", nativeState: "Kerala", nativeDistrict: "Thrissur", lang: "ml", exp: 6 },
+  { name: "Fatima Beevi", mobile: "9555500112", gender: "female", occupation: "domestic_work", state: "Kerala", district: "Malappuram", city: "Malappuram", nativeState: "Kerala", nativeDistrict: "Malappuram", lang: "ml", exp: 7 },
+  { name: "Deepak Mandal", mobile: "9555500113", gender: "male", occupation: "textile_garment", state: "Kerala", district: "Ernakulam", city: "Aluva", nativeState: "Bihar", nativeDistrict: "Madhubani", lang: "hi", exp: 5 },
+  { name: "Kavitha Murugan", mobile: "9555500114", gender: "female", occupation: "agriculture", state: "Tamil Nadu", district: "Coimbatore", city: "Pollachi", nativeState: "Tamil Nadu", nativeDistrict: "Thanjavur", lang: "ta", exp: 10 },
+  { name: "Sanjay Paswan", mobile: "9555500115", gender: "male", occupation: "factory_worker", state: "Kerala", district: "Thrissur", city: "Thrissur", nativeState: "Bihar", nativeDistrict: "Gaya", lang: "hi", exp: 4 },
+  { name: "Ritu Das", mobile: "9555500116", gender: "female", occupation: "hospitality", state: "Kerala", district: "Thiruvananthapuram", city: "Kovalam", nativeState: "West Bengal", nativeDistrict: "Kolkata", lang: "bn", exp: 3 },
+  { name: "Mohammed Salim", mobile: "9555500117", gender: "male", occupation: "driver_transport", state: "Kerala", district: "Kozhikode", city: "Kozhikode", nativeState: "Kerala", nativeDistrict: "Malappuram", lang: "ml", exp: 9 },
+  { name: "Pooja Sharma", mobile: "9555500118", gender: "female", occupation: "factory_worker", state: "Kerala", district: "Ernakulam", city: "Kakkanad", nativeState: "Uttar Pradesh", nativeDistrict: "Kanpur", lang: "hi", exp: 2 },
+  { name: "Vikram Singh", mobile: "9555500119", gender: "male", occupation: "street_vendor", state: "Kerala", district: "Palakkad", city: "Palakkad", nativeState: "Rajasthan", nativeDistrict: "Jodhpur", lang: "hi", exp: 11 },
+  { name: "Anitha Selvi", mobile: "9555500120", gender: "female", occupation: "construction", state: "Kerala", district: "Ernakulam", city: "Perumbavoor", nativeState: "Tamil Nadu", nativeDistrict: "Madurai", lang: "ta", exp: 6 },
 ];
 
 const GRIEVANCES = [
@@ -197,16 +232,20 @@ export async function seedDemoData() {
   // then the worker/grievance corpus unless it already exists.
   await seedOfficials();
   await seedDirectoryAccounts();
+  // Government Welfare Hub: categories, 15 verified schemes, rules and links.
+  // Runs before the grievance early-return so a re-seed always tops it up.
+  await seedSchemes();
 
-  // Create-only PER WORKER: a partial corpus (say 9 of 10 after a stray
-  // deletion) must neither re-create the others — duplicating accounts —
-  // nor skip the missing one because the total fell below 10.
-  console.log("[seed] ensuring 10 demo workers + grievances + notifications…");
+  // Create-only PER WORKER: a partial corpus must neither re-create the
+  // others — duplicating accounts — nor skip a missing one because the total
+  // fell below the full count.
+  console.log(`[seed] ensuring ${WORKERS.length} demo workers + photos + grievances + notifications…`);
   const mobileToWorker = new Map();
 
   for (const w of WORKERS) {
     const existingUser = await User.findOne({ role: "worker", mobile_number: w.mobile });
     if (existingUser) {
+      await seedWorkerPhoto(existingUser, w.mobile);
       mobileToWorker.set(w.mobile, existingUser);
       continue;
     }
@@ -237,13 +276,14 @@ export async function seedDemoData() {
       // stays pending so the government acceptance queue has live content.
       gov_approve_status: "accepted",
     });
+    await seedWorkerPhoto(user, w.mobile);
     mobileToWorker.set(w.mobile, user);
   }
 
   // Demo acceptance mix, written as an explicit status pass so it stays
-  // idempotent across partial re-seeds: nine accepted, the newest worker
-  // (Meena, the last mobile) pending so the government acceptance queue has
-  // live content.
+  // idempotent across partial re-seeds: every worker accepted except the last
+  // one (Anitha, the last mobile), who stays pending so the government
+  // acceptance queue has live content.
   const pendingMobile = WORKERS[WORKERS.length - 1].mobile;
   for (const w of WORKERS) {
     const user = mobileToWorker.get(w.mobile);
@@ -263,6 +303,7 @@ export async function seedDemoData() {
     console.log("[seed] grievance corpus already present — skipping.");
     return;
   }
+
 
   for (const g of GRIEVANCES) {
     const owner = mobileToWorker.get(g.mobile);
@@ -312,5 +353,7 @@ export async function seedDemoData() {
     [...mobileToWorker.values()].map((w) => ({ notification_id: broadcast._id, worker_id: w._id }))
   );
 
-  console.log(`[seed] done: ${mobileToWorker.size} workers, ${GRIEVANCES.length} grievances, 1 broadcast notification.`);
+  console.log(
+    `[seed] done: ${mobileToWorker.size} workers, ${GRIEVANCES.length} grievances, 1 broadcast notification.`,
+  );
 }

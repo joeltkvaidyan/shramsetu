@@ -57,7 +57,7 @@ const grievance = (over = {}) => ({
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  mongod = await MongoMemoryServer.create({ instance: { launchTimeout: 60000 } });
   await mongoose.connect(mongod.getUri("shramsetu-idempotency"));
   await Grievance.init();
   await WageEntry.init();

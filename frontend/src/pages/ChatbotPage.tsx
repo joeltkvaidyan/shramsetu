@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Screen } from "../components/Screen";
 import { BottomNav } from "../components/BottomNav";
@@ -333,7 +333,7 @@ export default function ChatbotPage() {
         </div>
 
         {/* Voice-or-type composer â€” lifted above the floating nav dock */}
-        <div className="fixed bottom-24 left-0 right-0 z-10 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur-xl lg:bottom-0 lg:left-64">
+        <div className="fixed bottom-24 left-0 right-0 z-10 border-t border-line bg-surface px-4 py-3 backdrop-blur-xl transition-[left] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] lg:bottom-0 lg:left-[var(--app-sidebar-width)]">
           <div className="mx-auto max-w-3xl lg:max-w-4xl">
             {voiceError && (
               <p
@@ -436,6 +436,29 @@ function ChatBubble({
                     {msg.meta.source_document}
                     {msg.meta.government_department ? ` â€¢ ${msg.meta.government_department}` : ""}
                   </p>
+                )}
+
+                {/* Scheme recommendations from the worker's eligibility results */}
+                {msg.meta.recommended_schemes && msg.meta.recommended_schemes.length > 0 && (
+                  <div className="mt-2 space-y-1">
+                    <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                      Schemes you may be eligible for:
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {msg.meta.recommended_schemes.map((rs) => (
+                        <Link
+                          key={rs.slug}
+                          to={`/worker/schemes/${rs.slug}`}
+                          className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-100 dark:border-brand-700 dark:bg-brand-900/30 dark:text-brand-300"
+                        >
+                          {rs.name}
+                          <span className="text-[10px] opacity-70">
+                            ({rs.status.replace(/_/g, " ")})
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
                 )}
 
                 {/* Grounding + confidence â€” subtle, honest, not scary numbers */}

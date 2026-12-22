@@ -1,4 +1,6 @@
 import { Router } from "express";
+import fs from "node:fs";
+import path from "node:path";
 import { User } from "../models/User.js";
 import { InsurancePolicy } from "../models/InsurancePolicy.js";
 import { pickCurrentPolicy, policyStatus } from "../utils/insurance.js";
@@ -57,6 +59,7 @@ router.get("/", authenticate, requireWorker, async (req, res) => {
     res.json({
       worker_id: worker.worker_id ?? null,
       full_name: worker.full_name,
+      has_photo: Boolean(worker.profile_photo_path),
       occupation: worker.occupation ?? null,
       years_of_experience: worker.years_of_experience ?? null,
       gender: worker.gender ?? null,
@@ -101,6 +104,33 @@ router.get("/", authenticate, requireWorker, async (req, res) => {
   } catch (err) {
     console.error("[id-card]", err);
     res.status(500).json({ detail: "Could not build the identity card." });
+  }
+});
+
+// GET /id-card/photo — the signed-in worker's own profile photo for the card.
+// The stored file name is a storage key with no extension, so the content
+// type comes from the file's magic bytes.
+router.get("/photo", authenticate, requireWorker, async (req, res) => {
+  try {
+    const worker = await User.findById(req.userId).select("profile_photo_path").lean();
+    const key = worker?.profile_photo_path ? path.basename(String(worker.profile_photo_path)) : null;
+    if (!key) return res.status(404).json({ detail: "No profile photo on record." });
+    let data;
+    try {
+      data = await fs.promises.readFile(path.join(config.uploadDir, key));
+    } catch {
+      return res.status(404).json({ detail: "No profile photo on record." });
+    }
+    let type = "image/jpeg";
+    if (data[0] === 0x89 && data[1] === 0x50) type = "image/png";
+    else if (data.subarray(0, 4).toString("ascii") === "RIFF" && data.subarray(8, 12).toString("ascii") === "WEBP") {
+      type = "image/webp";
+    }
+    res.set("Cache-Control", "private, no-store");
+    res.type(type).send(data);
+  } catch (err) {
+    console.error("[id-card/photo]", err);
+    res.status(500).json({ detail: "Could not load the profile photo." });
   }
 });
 
