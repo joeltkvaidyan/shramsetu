@@ -22,18 +22,22 @@ export default function SchemeAssistancePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setRequests(await listAssistance());
+    } catch (err) {
+      setError(apiErrorMessage(err, t("schemes.assistanceLoadFailed")));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    (async () => {
-      setLoading(true);
-      try {
-        setRequests(await listAssistance());
-      } catch (err) {
-        setError(apiErrorMessage(err, t("schemes.assistanceLoadFailed")));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [t]);
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const locale = i18n.language || undefined;
 
@@ -47,15 +51,22 @@ export default function SchemeAssistancePage() {
         {loading ? (
           <SkeletonList rows={3} />
         ) : error ? (
-          <p
+          <div
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+            className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300"
           >
-            {error}
-          </p>
+            <p>{error}</p>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="mt-2 font-semibold underline"
+            >
+              {t("common.retry")}
+            </button>
+          </div>
         ) : requests.length === 0 ? (
           <div className="rounded-xl border border-dashed border-line bg-surface-raised p-10 text-center shadow-card">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300">
               <MessageCircle className="h-6 w-6" aria-hidden="true" />
             </span>
             <p className="mt-3 text-sm font-semibold text-ink">
@@ -78,21 +89,21 @@ export default function SchemeAssistancePage() {
                 variants={fadeUp}
                 className="rounded-xl border border-line bg-surface-raised p-5 shadow-card"
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-3">
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300">
                       <LifeBuoy className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
                       {r.scheme_slug ? (
                         <Link
                           to={`/worker/schemes/${r.scheme_slug}`}
-                          className="text-sm font-bold tracking-tight text-brand-700 hover:underline"
+                          className="break-words text-sm font-bold tracking-tight text-brand-700 hover:underline dark:text-brand-300"
                         >
                           {r.scheme_name || t("schemes.scheme")}
                         </Link>
                       ) : (
-                        <p className="text-sm font-bold tracking-tight text-ink">
+                        <p className="break-words text-sm font-bold tracking-tight text-ink">
                           {r.scheme_name || t("schemes.scheme")}
                         </p>
                       )}
@@ -123,7 +134,7 @@ export default function SchemeAssistancePage() {
             <div className="pt-1">
               <Link
                 to="/worker/schemes"
-                className="inline-flex min-h-tap items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline"
+                className="inline-flex min-h-tap items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300"
               >
                 <Landmark className="h-4 w-4" aria-hidden="true" />
                 {t("schemes.browseAll")}

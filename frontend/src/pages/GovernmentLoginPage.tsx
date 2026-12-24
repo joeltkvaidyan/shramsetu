@@ -35,14 +35,14 @@ export default function GovernmentLoginPage() {
       title="Government Official Portal"
       subtitle="Secure access for labour department officials"
     >
-      <div className="mb-5 flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-xs font-semibold text-brand-700">
+      <div className="mb-5 flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-xs font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
         <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
         Authorized personnel only. All access is logged.
       </div>
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <div
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300"
             role="alert"
           >
             {error}
@@ -80,7 +80,7 @@ export default function GovernmentLoginPage() {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-2 top-1/2 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center text-ink-muted transition hover:text-brand-700"
+              className="absolute right-2 top-1/2 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center text-ink-muted transition hover:text-brand-700 dark:hover:text-brand-300"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />

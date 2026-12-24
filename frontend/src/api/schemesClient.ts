@@ -255,3 +255,11 @@ export async function adminListApplications() {
   const { data } = await govApi.get("/schemes/admin/applications");
   return data;
 }
+
+export async function adminUpdateVerification(
+  id: string,
+  body: { verification_date?: string; verification_note?: string },
+) {
+  const { data } = await govApi.patch(`/schemes/admin/schemes/${id}/verification`, body);
+  return data;
+}

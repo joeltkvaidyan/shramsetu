@@ -21,8 +21,11 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { EASE } from "../lib/motion";
+import { useTheme } from "../store/ThemeContext";
 import { KpiCard } from "../components/ui";
 import { Logo } from "../components/layout/Logo";
 import { httpStatus } from "../api/client";
@@ -68,6 +71,7 @@ type Tab =
 
 export default function GovernmentDashboardPage() {
   const navigate = useNavigate();
+  const { theme, toggleTheme } = useTheme();
   // A corrupt cache entry must not take the dashboard down with it.
   const govUser = readJson<Partial<GovernmentUser>>("gov_user", {});
 
@@ -298,7 +302,7 @@ export default function GovernmentDashboardPage() {
         )}
         <div className="px-4 pt-4">
           {!sidebarCollapsed && (
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-brand-600">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-brand-600 dark:text-brand-300">
               Government Portal
             </p>
           )}
@@ -451,7 +455,7 @@ export default function GovernmentDashboardPage() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="m-3 flex min-h-tap items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-rose-50 hover:text-rose-700"
+                className="m-3 flex min-h-tap items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-900/20 dark:hover:text-rose-300"
               >
                 <LogOut className="h-[18px] w-[18px]" aria-hidden="true" /> Logout
               </button>
@@ -498,13 +502,26 @@ export default function GovernmentDashboardPage() {
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
+                onClick={toggleTheme}
+                aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                className="flex h-10 min-h-0 w-10 items-center justify-center rounded-lg border border-line bg-surface-raised text-ink-secondary shadow-sm transition hover:border-brand-200 hover:text-brand-700 dark:hover:border-brand-800 dark:hover:text-brand-300"
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
+                ) : (
+                  <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={() => setJumpOpen(true)}
                 aria-label="Search sections"
                 className="hidden h-10 min-h-0 items-center gap-2 rounded-lg border border-line bg-surface-raised px-3 text-sm text-ink-muted shadow-sm transition hover:border-brand-200 hover:text-ink md:flex md:w-60"
               >
                 <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="flex-1 truncate text-left">Search sections…</span>
-                <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-sans text-[10px] font-semibold text-ink-muted">
+                <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-sans text-[10px] font-semibold text-ink-secondary">
                   ⌘K
                 </kbd>
               </button>
@@ -520,7 +537,7 @@ export default function GovernmentDashboardPage() {
                 type="button"
                 onClick={() => setActiveTab("notifications")}
                 aria-label="Notifications"
-                className="relative flex h-10 min-h-0 w-10 items-center justify-center rounded-lg border border-line bg-surface-raised text-ink-secondary shadow-sm transition hover:border-brand-200 hover:text-brand-700"
+                className="relative flex h-10 min-h-0 w-10 items-center justify-center rounded-lg border border-line bg-surface-raised text-ink-secondary shadow-sm transition hover:border-brand-200 hover:text-brand-700 dark:hover:border-brand-800 dark:hover:text-brand-300"
               >
                 <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
                 {notifications.length > 0 && (
@@ -664,7 +681,7 @@ export default function GovernmentDashboardPage() {
                         <div key={step.label} className="bg-surface rounded-xl p-3">
                           <p className="text-xs text-ink-muted">Step {i + 1}</p>
                           <p
-                            className={`text-2xl font-bold ${step.tone ?? "text-brand-700 dark:text-brand-700 dark:text-brand-300"}`}
+                            className={`text-2xl font-bold ${step.tone ?? "text-brand-700 dark:text-brand-300"}`}
                           >
                             {step.value}
                           </p>
@@ -718,7 +735,7 @@ export default function GovernmentDashboardPage() {
                         <div className="flex h-44 items-end gap-3 sm:gap-6">
                           {stats.monthly_registrations.map((m) => (
                             <div key={m.month} className="flex flex-1 flex-col items-center gap-2">
-                              <span className="text-sm font-bold text-brand-700 dark:text-brand-700 dark:text-brand-300">
+                              <span className="text-sm font-bold text-brand-700 dark:text-brand-300">
                                 {m.count}
                               </span>
                               <div
@@ -750,7 +767,7 @@ export default function GovernmentDashboardPage() {
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                         {Object.entries(stats.grievances_by_category).map(([cat, count]) => (
                           <div key={cat} className="bg-surface rounded-xl p-3">
-                            <p className="text-2xl font-bold text-brand-700 dark:text-brand-700 dark:text-brand-300">
+                            <p className="text-2xl font-bold text-brand-700 dark:text-brand-300">
                               {count}
                             </p>
                             <p className="text-ink-muted text-sm capitalize">
@@ -790,7 +807,7 @@ export default function GovernmentDashboardPage() {
                           className="flex items-center justify-between bg-surface rounded-lg p-3"
                         >
                           <div>
-                            <span className="font-mono text-brand-700 dark:text-brand-700 dark:text-brand-300 text-sm">
+                            <span className="font-mono text-brand-700 dark:text-brand-300 text-sm">
                               {f.complaint_number}
                             </span>
                             <span className="mx-2 text-ink-muted">•</span>
@@ -799,11 +816,11 @@ export default function GovernmentDashboardPage() {
                           <span
                             className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                               f.status === "submitted"
-                                ? "bg-brand-50 text-brand-700"
+                                ? "bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300"
                                 : f.status === "under_review"
-                                  ? "bg-amber-50 text-amber-700"
+                                  ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
                                   : f.status === "resolved"
-                                    ? "bg-emerald-50 text-emerald-700"
+                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
                                     : "bg-surface-sunken text-ink-muted"
                             }`}
                           >
@@ -833,7 +850,7 @@ export default function GovernmentDashboardPage() {
                   />
                   <button
                     onClick={loadTabData}
-                    className="bg-brand-600 hover:bg-brand-700 px-4 py-2.5 rounded-xl font-medium transition active:scale-[0.98] flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    className="bg-brand-600 hover:bg-brand-700 px-4 py-2.5 rounded-xl font-medium text-white transition active:scale-[0.98] flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                   >
                     <Search className="h-4 w-4" aria-hidden="true" /> Search
                   </button>
@@ -868,7 +885,7 @@ export default function GovernmentDashboardPage() {
                           key={w.id}
                           className="border-b border-line hover:bg-surface-raised transition"
                         >
-                          <td className="py-3 px-3 font-mono text-brand-700 dark:text-brand-700 dark:text-brand-300">
+                          <td className="py-3 px-3 font-mono text-brand-700 dark:text-brand-300">
                             {w.worker_id}
                           </td>
                           <td className="py-3 px-3">{w.full_name}</td>
@@ -881,7 +898,7 @@ export default function GovernmentDashboardPage() {
                             <span
                               className={`px-2 py-1 rounded-full text-xs font-medium ${
                                 w.is_active
-                                  ? "bg-emerald-50 text-emerald-700"
+                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
                                   : "bg-surface-sunken text-ink-muted"
                               }`}
                             >
@@ -964,7 +981,7 @@ export default function GovernmentDashboardPage() {
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 shrink-0">
-                              <span className="rounded bg-red-500/20 px-2 py-0.5 text-xs font-semibold text-red-300">
+                              <span className="rounded bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-500/20 dark:text-red-300">
                                 {e.days_overdue === null
                                   ? "overdue"
                                   : e.days_overdue === 1
@@ -972,11 +989,11 @@ export default function GovernmentDashboardPage() {
                                     : `${e.days_overdue} days late`}
                               </span>
                               {e.escalation_level >= 2 ? (
-                                <span className="rounded bg-red-500/20 px-2 py-0.5 text-xs text-red-300">
+                                <span className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700 dark:bg-red-500/20 dark:text-red-300">
                                   State office notified
                                 </span>
                               ) : e.escalation_level === 1 ? (
-                                <span className="rounded bg-amber-500/20 px-2 py-0.5 text-xs text-amber-300">
+                                <span className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
                                   District office notified
                                 </span>
                               ) : (
@@ -1108,7 +1125,7 @@ export default function GovernmentDashboardPage() {
                   </select>
                   <button
                     onClick={loadTabData}
-                    className="bg-blue-600 hover:bg-blue-700 px-4 py-2.5 rounded-xl font-medium transition"
+                    className="bg-blue-700 hover:bg-blue-800 px-4 py-2.5 rounded-xl font-medium text-white transition"
                   >
                     Apply Filters
                   </button>
@@ -1145,12 +1162,12 @@ export default function GovernmentDashboardPage() {
                               <span
                                 className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                                   g.status === "submitted"
-                                    ? "bg-brand-50 text-brand-700"
+                                    ? "bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300"
                                     : g.status === "under_review"
-                                      ? "bg-amber-50 text-amber-700"
+                                      ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
                                       : g.status === "resolved"
-                                        ? "bg-emerald-50 text-emerald-700"
-                                        : "bg-rose-50 text-rose-700"
+                                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                                        : "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300"
                                 }`}
                               >
                                 {g.status.replace(/_/g, " ")}
@@ -1180,7 +1197,7 @@ export default function GovernmentDashboardPage() {
                             {g.status === "submitted" && (
                               <button
                                 onClick={() => handleUpdateGrievanceStatus(g.id, "under_review")}
-                                className="bg-amber-600 hover:bg-amber-700 text-white text-sm px-3 py-1.5 rounded-lg transition"
+                                className="bg-amber-700 hover:bg-amber-800 text-white text-sm px-3 py-1.5 rounded-lg transition"
                               >
                                 Review
                               </button>
@@ -1188,7 +1205,7 @@ export default function GovernmentDashboardPage() {
                             {g.status === "under_review" && (
                               <button
                                 onClick={() => handleUpdateGrievanceStatus(g.id, "resolved")}
-                                className="bg-green-600 hover:bg-green-700 text-white text-sm px-3 py-1.5 rounded-lg transition"
+                                className="bg-green-700 hover:bg-green-800 text-white text-sm px-3 py-1.5 rounded-lg transition"
                               >
                                 Resolve
                               </button>
@@ -1196,7 +1213,7 @@ export default function GovernmentDashboardPage() {
                             {g.status === "submitted" && (
                               <button
                                 onClick={() => handleUpdateGrievanceStatus(g.id, "rejected")}
-                                className="bg-red-600/50 hover:bg-red-700 text-white text-sm px-3 py-1.5 rounded-lg transition"
+                                className="bg-red-600 hover:bg-red-700 text-white text-sm px-3 py-1.5 rounded-lg transition"
                               >
                                 Reject
                               </button>
@@ -1236,7 +1253,7 @@ export default function GovernmentDashboardPage() {
                           key={o.id}
                           className="border-b border-line hover:bg-surface-raised transition"
                         >
-                          <td className="py-3 px-3 font-mono text-brand-700 dark:text-brand-700 dark:text-brand-300">
+                          <td className="py-3 px-3 font-mono text-brand-700 dark:text-brand-300">
                             {o.employee_id || "-"}
                           </td>
                           <td className="py-3 px-3">{o.full_name}</td>
@@ -1244,7 +1261,7 @@ export default function GovernmentDashboardPage() {
                             <span
                               className={`px-2 py-1 rounded-full text-xs font-medium ${
                                 o.is_superadmin
-                                  ? "bg-amber-50 text-amber-700"
+                                  ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
                                   : "bg-surface-sunken text-ink-secondary"
                               }`}
                             >
@@ -1354,16 +1371,16 @@ export default function GovernmentDashboardPage() {
                             <span
                               className={`px-2 py-0.5 rounded text-xs ${
                                 p.status === "active"
-                                  ? "bg-emerald-50 text-emerald-700"
+                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
                                   : p.status === "upcoming"
-                                    ? "bg-amber-50 text-amber-700"
-                                    : "bg-rose-50 text-rose-700"
+                                    ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+                                    : "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300"
                               }`}
                             >
                               {p.status}
                             </span>
                             {p.verification === "office_verified" ? (
-                              <span className="px-2 py-0.5 rounded text-xs bg-blue-500/20 text-blue-300">
+                              <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
                                 verified
                               </span>
                             ) : (
@@ -1373,7 +1390,7 @@ export default function GovernmentDashboardPage() {
                                   await govVerifyInsurance(p.id);
                                   setInsurancePolicies(await govListInsurance());
                                 }}
-                                className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-xs font-semibold"
+                                className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-xs font-semibold text-white"
                               >
                                 Mark verified
                               </button>
@@ -1417,11 +1434,11 @@ export default function GovernmentDashboardPage() {
                             <td className="py-3 px-3 text-ink-secondary">
                               {log.timestamp ? new Date(log.timestamp).toLocaleString() : "-"}
                             </td>
-                            <td className="py-3 px-3 font-mono text-brand-700 dark:text-brand-700 dark:text-brand-300">
+                            <td className="py-3 px-3 font-mono text-brand-700 dark:text-brand-300">
                               {log.actor_identifier}
                             </td>
                             <td className="py-3 px-3">
-                              <span className="px-2 py-0.5 bg-brand-50 text-brand-700 rounded text-xs">
+                              <span className="px-2 py-0.5 bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300 rounded text-xs">
                                 {log.action}
                               </span>
                             </td>
@@ -1435,8 +1452,8 @@ export default function GovernmentDashboardPage() {
                               <span
                                 className={`px-2 py-0.5 rounded text-xs ${
                                   log.success
-                                    ? "bg-emerald-50 text-emerald-700"
-                                    : "bg-rose-50 text-rose-700"
+                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                                    : "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300"
                                 }`}
                               >
                                 {log.success ? "OK" : "FAILED"}
@@ -1522,7 +1539,7 @@ export default function GovernmentDashboardPage() {
                             setActiveTab(tab.key);
                             setJumpOpen(false);
                           }}
-                          className="flex min-h-tap w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink-secondary transition-colors hover:bg-brand-50 hover:text-brand-700"
+                          className="flex min-h-tap w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink-secondary transition-colors hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-900/30 dark:hover:text-brand-300"
                         >
                           <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                           <span className="flex-1 truncate">{tab.label}</span>

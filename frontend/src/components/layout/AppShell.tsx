@@ -467,7 +467,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </AnimatePresence>
 
       <div
-        className={`min-w-0 ${collapsed ? "lg:pl-[84px]" : "lg:pl-64"}`}
+        className={`min-w-0 print:pl-0 ${collapsed ? "lg:pl-[84px]" : "lg:pl-64"}`}
         style={{ transition: `padding ${DURATION.base}s cubic-bezier(0.16, 1, 0.3, 1)` }}
       >
         {/* Sticky glass header */}
@@ -497,7 +497,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <button
                         type="button"
                         onClick={() => navigate(crumb.parent!.to)}
-                        className="truncate rounded px-0.5 text-ink-secondary transition hover:text-brand-700"
+                        className="truncate rounded px-0.5 text-ink-secondary transition hover:text-brand-700 dark:hover:text-brand-300"
                       >
                         {crumb.parent.label}
                       </button>
@@ -528,7 +528,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="flex-1 truncate text-left">{t("schemes.shellSearchShort")}</span>
-                <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-sans text-[10px] font-semibold text-ink-muted">
+                <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-sans text-[10px] font-semibold text-ink-secondary">
                   ⌘K
                 </kbd>
               </button>
@@ -545,11 +545,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => navigate("/worker/notifications")}
                 aria-label={t("nav.alerts", "Alerts")}
-                className="relative flex h-10 min-h-0 w-10 items-center justify-center rounded-lg border border-line bg-surface-raised text-ink-secondary shadow-sm transition hover:border-brand-200 hover:text-brand-700"
+                className="relative flex h-10 min-h-0 w-10 items-center justify-center rounded-lg border border-line bg-surface-raised text-ink-secondary shadow-sm transition hover:border-brand-200 hover:text-brand-700 dark:hover:border-brand-800 dark:hover:text-brand-300"
               >
                 <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
                 {unread > 0 && (
-                  <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-gray-900">
+                  <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-gray-900">
                     {unread > 9 ? "9+" : unread}
                   </span>
                 )}

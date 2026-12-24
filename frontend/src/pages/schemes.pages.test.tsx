@@ -11,13 +11,14 @@ import type { ReactElement } from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const mocks = vi.hoisted(() => ({
   listSchemes: vi.fn(),
   getCategories: vi.fn(),
   saveScheme: vi.fn(),
   unsaveScheme: vi.fn(),
+  getScheme: vi.fn(),
   checkEligibility: vi.fn(),
   t: (key: string, opts?: string | { defaultValue?: string; count?: number }) => {
     if (typeof opts === "string") return key;
@@ -31,6 +32,10 @@ vi.mock("../api/schemesClient", () => ({
   getCategories: mocks.getCategories,
   saveScheme: mocks.saveScheme,
   unsaveScheme: mocks.unsaveScheme,
+  getScheme: mocks.getScheme,
+  startApplication: vi.fn(),
+  updateApplication: vi.fn(),
+  createAssistance: vi.fn(),
   checkEligibility: mocks.checkEligibility,
 }));
 
@@ -51,6 +56,7 @@ vi.mock("../store/AuthContext", () => ({
 
 import GovernmentSchemesPage from "./GovernmentSchemesPage";
 import EligibilityCheckerPage from "./EligibilityCheckerPage";
+import SchemeDetailPage from "./SchemeDetailPage";
 import SchemeQuickNav from "../components/SchemeQuickNav";
 
 const renderPage = (ui: ReactElement, path = "/worker/schemes") =>
@@ -93,6 +99,8 @@ const SCHEME = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getCategories.mockResolvedValue([]);
+  mocks.saveScheme.mockResolvedValue(undefined);
+  mocks.unsaveScheme.mockResolvedValue(undefined);
 });
 
 describe("GovernmentSchemesPage", () => {
@@ -138,6 +146,121 @@ describe("GovernmentSchemesPage", () => {
     await user.click(screen.getByRole("button", { name: "common.retry" }));
     expect(await screen.findByText("Ayushman Bharat PM-JAY")).toBeInTheDocument();
   });
+
+  it("filters to saved schemes only and clears the filter", async () => {
+    const savedScheme = {
+      ...SCHEME,
+      id: "scheme-2",
+      slug: "e-shram",
+      name: "e-Shram",
+      saved: true,
+    };
+    mocks.listSchemes.mockResolvedValue([SCHEME, savedScheme]);
+    const user = userEvent.setup();
+
+    renderPage(<GovernmentSchemesPage />);
+    expect(await screen.findByText("e-Shram")).toBeInTheDocument();
+    expect(screen.getByText("Ayushman Bharat PM-JAY")).toBeInTheDocument();
+
+    const savedOnly = screen.getByRole("button", { name: "schemes.savedOnly" });
+    await user.click(savedOnly);
+    expect(savedOnly).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Ayushman Bharat PM-JAY")).not.toBeInTheDocument();
+    expect(screen.getByText("e-Shram")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "schemes.clearFilters" }));
+    expect(await screen.findByText("Ayushman Bharat PM-JAY")).toBeInTheDocument();
+  });
+
+  it("reloads the list as soon as a dropdown filter changes", async () => {
+    mocks.listSchemes.mockResolvedValue([SCHEME]);
+    const user = userEvent.setup();
+
+    renderPage(<GovernmentSchemesPage />);
+    await screen.findByText("Ayushman Bharat PM-JAY");
+
+    await user.selectOptions(screen.getByLabelText("schemes.levelLabel"), "kerala");
+    await waitFor(() =>
+      expect(mocks.listSchemes).toHaveBeenLastCalledWith({
+        search: undefined,
+        level: "kerala",
+        category: undefined,
+      }),
+    );
+  });
+});
+
+describe("SchemeDetailPage", () => {
+  it("shows the helpline, the verification note and the print action", async () => {
+    mocks.getScheme.mockResolvedValue({
+      scheme: {
+        ...SCHEME,
+        eligibility_summary: "Families covered under the scheme criteria.",
+        helpline: "PM-JAY helpline: 14555",
+        verification_note: "Enrolment status is being checked with the department.",
+      },
+      rules: [],
+      links: [],
+      documents: [],
+    });
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter
+        initialEntries={["/worker/schemes/ayushman-bharat-pmjay"]}
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
+        <Routes>
+          <Route path="/worker/schemes/:slug" element={<SchemeDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Ayushman Bharat PM-JAY")).toBeInTheDocument();
+    expect(screen.getByText(/Enrolment status is being checked/)).toBeInTheDocument();
+    expect(screen.getByText(/PM-JAY helpline: 14555/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "schemes.print" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "schemes.save" }));
+    await waitFor(() => expect(mocks.saveScheme).toHaveBeenCalledWith("scheme-1"));
+    expect(screen.getByRole("button", { name: "schemes.unsave" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("shows the saved eligibility result and makes the helpline tappable", async () => {
+    mocks.getScheme.mockResolvedValue({
+      scheme: {
+        ...SCHEME,
+        recommendation: {
+          status: "possibly_eligible",
+          reasons: ["Age 18 or older"],
+          warnings: ["Ration card is needed"],
+          generated_at: "2026-12-20T00:00:00.000Z",
+        },
+      },
+      rules: [],
+      links: [],
+      documents: [],
+    });
+
+    render(
+      <MemoryRouter
+        initialEntries={["/worker/schemes/ayushman-bharat-pmjay"]}
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
+        <Routes>
+          <Route path="/worker/schemes/:slug" element={<SchemeDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("schemes.yourEligibility")).toBeInTheDocument();
+    expect(screen.getByText("Age 18 or older")).toBeInTheDocument();
+    expect(screen.getByText("Ration card is needed")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /14555/ })).toHaveAttribute("href", "tel:14555");
+  });
 });
 
 describe("EligibilityCheckerPage", () => {
@@ -182,6 +305,49 @@ describe("EligibilityCheckerPage", () => {
     await user.click(screen.getByRole("button", { name: "schemes.check" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("schemes.checkFailed");
+  });
+
+  it("filters the returned schemes by status", async () => {
+    const base = {
+      short_name: "Scheme",
+      level: "central",
+      category_slug: "health",
+      status_label: "status",
+      reasons: [],
+      warnings: [],
+      last_verified_at: null,
+    };
+    mocks.checkEligibility.mockResolvedValue({
+      checked_at: "2026-12-20T00:00:00.000Z",
+      disclaimer: "",
+      results: [
+        {
+          ...base,
+          scheme_id: "scheme-a",
+          slug: "alpha",
+          name: "Scheme Alpha",
+          status: "eligible",
+        },
+        {
+          ...base,
+          scheme_id: "scheme-b",
+          slug: "beta",
+          name: "Scheme Beta",
+          status: "not_eligible",
+        },
+      ],
+    });
+    const user = userEvent.setup();
+
+    renderPage(<EligibilityCheckerPage />, "/worker/eligibility");
+    await user.click(screen.getByRole("button", { name: "schemes.check" }));
+
+    expect(await screen.findByText("Scheme Alpha")).toBeInTheDocument();
+    expect(screen.getByText("Scheme Beta")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /schemes\.statusShort\.not_eligible/ }));
+    expect(screen.queryByText("Scheme Alpha")).not.toBeInTheDocument();
+    expect(screen.getByText("Scheme Beta")).toBeInTheDocument();
   });
 });
 

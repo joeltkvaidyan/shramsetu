@@ -210,7 +210,7 @@ export default function JobsPanel() {
         </div>
         <button
           onClick={() => setShowForm((s) => !s)}
-          className="px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-sm font-semibold transition"
+          className="px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-sm font-semibold text-white transition"
         >
           {showForm ? t("common.cancel", "Cancel") : t("jobs.review.newListing", "+ New listing")}
         </button>
@@ -375,7 +375,7 @@ export default function JobsPanel() {
           <button
             onClick={() => void create()}
             disabled={saving}
-            className="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-sm font-semibold"
+            className="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-sm font-semibold text-white"
           >
             {saving
               ? t("jobs.review.publishing", "Publishing…")
@@ -463,7 +463,7 @@ export default function JobsPanel() {
                   <button
                     onClick={() => void openApplicants(job)}
                     aria-expanded={openReview === job.id}
-                    className="px-3 py-1.5 rounded-lg bg-brand-600/90 hover:bg-brand-500 text-xs font-semibold transition"
+                    className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-xs font-semibold text-white transition"
                   >
                     {openReview === job.id
                       ? t("jobs.review.hideApplicants", "Hide applicants")

@@ -100,7 +100,7 @@ export default function ApprovalsPanel() {
         />
         <button
           onClick={() => void load()}
-          className="bg-brand-600 hover:bg-brand-700 px-4 py-2.5 rounded-xl font-medium transition active:scale-[0.98] flex items-center gap-1.5"
+          className="bg-brand-600 hover:bg-brand-700 px-4 py-2.5 rounded-xl font-medium text-white transition active:scale-[0.98] flex items-center gap-1.5"
         >
           <Search className="h-4 w-4" aria-hidden="true" /> Search
         </button>
@@ -154,7 +154,7 @@ export default function ApprovalsPanel() {
                 <button
                   disabled={busyId === w.id}
                   onClick={() => void decide(w.worker_id, w.id, "accepted")}
-                  className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition"
+                  className="bg-green-700 hover:bg-green-800 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition"
                 >
                   Accept
                 </button>
@@ -163,7 +163,7 @@ export default function ApprovalsPanel() {
                 <button
                   disabled={busyId === w.id}
                   onClick={() => void decide(w.worker_id, w.id, "rejected")}
-                  className="bg-red-600/60 hover:bg-red-700 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition"
+                  className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition"
                 >
                   Reject
                 </button>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
@@ -37,9 +37,20 @@ const BOOLEAN_FIELDS = [
   "is_indian_resident",
 ];
 
+type StatusFilter = "all" | "eligible" | "possibly_eligible" | "more_info" | "not_eligible";
+
+const STATUS_FILTERS: StatusFilter[] = [
+  "all",
+  "eligible",
+  "possibly_eligible",
+  "more_info",
+  "not_eligible",
+];
+
 export default function EligibilityCheckerPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const resultsRef = useRef<HTMLDivElement>(null);
   const [age, setAge] = useState("");
   const [monthlyIncome, setMonthlyIncome] = useState("");
   const [employmentCategory, setEmploymentCategory] = useState("");
@@ -49,6 +60,7 @@ export default function EligibilityCheckerPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<EligibilityResult[] | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   const run = async () => {
     setLoading(true);
@@ -65,6 +77,14 @@ export default function EligibilityCheckerPage() {
     try {
       const res = await checkEligibility(answers);
       setResults(res.results);
+      setStatusFilter("all");
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      window.requestAnimationFrame(() => {
+        resultsRef.current?.scrollIntoView?.({
+          behavior: reduce ? "auto" : "smooth",
+          block: "start",
+        });
+      });
     } catch (err) {
       setError(apiErrorMessage(err, t("schemes.checkFailed")));
     } finally {
@@ -79,6 +99,22 @@ export default function EligibilityCheckerPage() {
     return "info";
   };
 
+  const counts: Record<Exclude<StatusFilter, "all">, number> = {
+    eligible: 0,
+    possibly_eligible: 0,
+    more_info: 0,
+    not_eligible: 0,
+  };
+  for (const r of results ?? []) {
+    if (r.status in counts) counts[r.status as keyof typeof counts] += 1;
+  }
+  const visibleResults =
+    results === null
+      ? []
+      : statusFilter === "all"
+        ? results
+        : results.filter((r) => r.status === statusFilter);
+
   return (
     <Screen title={t("schemes.checkerTitle")} onBack>
       <div className="mt-4 space-y-5 pb-10">
@@ -92,7 +128,7 @@ export default function EligibilityCheckerPage() {
             className="rounded-xl border border-line bg-surface-raised p-6 shadow-card"
           >
             <div className="mb-5 flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300">
                 <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
@@ -215,7 +251,7 @@ export default function EligibilityCheckerPage() {
           {error && (
             <p
               role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+              className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300"
             >
               {error}
             </p>
@@ -224,54 +260,94 @@ export default function EligibilityCheckerPage() {
           {loading && <SkeletonList rows={4} />}
 
           {results && (
-            <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-3">
+            <div ref={resultsRef} className="scroll-mt-24 space-y-3" aria-live="polite">
               <p className="flex items-start gap-2 rounded-xl border border-line bg-surface-sunken p-3 text-xs text-ink-secondary">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+                <Info
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300"
+                  aria-hidden="true"
+                />
                 {t("schemes.disclaimer")}
               </p>
-              {results.map((r) => (
-                <motion.div key={r.scheme_id} variants={fadeUp}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/worker/schemes/${r.slug}`)}
-                    className="w-full rounded-xl border border-line bg-surface-raised p-5 text-left shadow-card transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-card-hover"
-                  >
-                    <div className="mb-1.5 flex items-start justify-between gap-3">
-                      <h3 className="min-w-0 flex-1 break-words text-sm font-bold tracking-tight text-ink">
-                        {r.name}
-                      </h3>
-                      <Badge tone={toneFor(r.status)} dot className="shrink-0">
-                        {t(`schemes.status.${r.status}`, r.status_label)}
-                      </Badge>
-                    </div>
-                    {r.reasons?.length > 0 && (
-                      <ul className="mb-1 list-disc pl-5 text-xs text-ink-secondary">
-                        {r.reasons.map((x, i) => (
-                          <li key={i}>{x}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {r.warnings?.length > 0 && (
-                      <ul className="list-disc pl-5 text-xs text-amber-700 dark:text-amber-300">
-                        {r.warnings.map((x, i) => (
-                          <li key={i}>{x}</li>
-                        ))}
-                      </ul>
-                    )}
-                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700">
-                      {t("schemes.viewScheme")}
-                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                  </button>
-                </motion.div>
-              ))}
-              {results.length === 0 && (
-                <div className="rounded-xl border border-dashed border-line bg-surface-raised p-8 text-center">
-                  <CheckCircle2 className="mx-auto h-6 w-6 text-ink-muted" aria-hidden="true" />
-                  <p className="mt-2 text-sm text-ink-muted">{t("schemes.noResults")}</p>
+
+              {results.length > 0 && (
+                <div
+                  role="group"
+                  aria-label={t("schemes.resultsFilterLabel")}
+                  className="flex flex-wrap gap-2"
+                >
+                  {STATUS_FILTERS.map((key) => {
+                    const count = key === "all" ? results.length : counts[key];
+                    const active = statusFilter === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setStatusFilter(key)}
+                        className={`inline-flex min-h-tap items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? "border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-800 dark:bg-brand-900/40 dark:text-brand-200"
+                            : "border-line bg-surface-raised text-ink-secondary hover:border-brand-200 hover:text-brand-700 dark:hover:border-brand-800 dark:hover:text-brand-300"
+                        }`}
+                      >
+                        {key === "all" ? t("schemes.resultsAll") : t(`schemes.statusShort.${key}`)}
+                        <span className="tabular-nums opacity-80">{count}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
-            </motion.div>
+
+              <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-3">
+                {visibleResults.map((r) => (
+                  <motion.div key={r.scheme_id} variants={fadeUp}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/worker/schemes/${r.slug}`)}
+                      className="w-full rounded-xl border border-line bg-surface-raised p-5 text-left shadow-card transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-card-hover dark:hover:border-brand-800"
+                    >
+                      <div className="mb-1.5 flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-3">
+                        <h3 className="min-w-0 flex-1 break-words text-sm font-bold tracking-tight text-ink">
+                          {r.name}
+                        </h3>
+                        <Badge tone={toneFor(r.status)} dot className="shrink-0">
+                          {t(`schemes.status.${r.status}`, r.status_label)}
+                        </Badge>
+                      </div>
+                      {r.reasons?.length > 0 && (
+                        <ul className="mb-1 list-disc pl-5 text-xs text-ink-secondary">
+                          {r.reasons.map((x, i) => (
+                            <li key={i}>{x}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {r.warnings?.length > 0 && (
+                        <ul className="list-disc pl-5 text-xs text-amber-700 dark:text-amber-300">
+                          {r.warnings.map((x, i) => (
+                            <li key={i}>{x}</li>
+                          ))}
+                        </ul>
+                      )}
+                      <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 dark:text-brand-300">
+                        {t("schemes.viewScheme")}
+                        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                    </button>
+                  </motion.div>
+                ))}
+                {results.length === 0 && (
+                  <div className="rounded-xl border border-dashed border-line bg-surface-raised p-8 text-center">
+                    <CheckCircle2 className="mx-auto h-6 w-6 text-ink-muted" aria-hidden="true" />
+                    <p className="mt-2 text-sm text-ink-muted">{t("schemes.noResults")}</p>
+                  </div>
+                )}
+                {results.length > 0 && visibleResults.length === 0 && (
+                  <div className="rounded-xl border border-dashed border-line bg-surface-raised p-8 text-center">
+                    <p className="text-sm text-ink-muted">{t("schemes.filterEmpty")}</p>
+                  </div>
+                )}
+              </motion.div>
+            </div>
           )}
         </motion.div>
       </div>

@@ -322,7 +322,7 @@ export default function GrievanceDetailPage() {
                 type="button"
                 onClick={() => submitResolution(true)}
                 disabled={resolutionBusy !== null}
-                className="min-h-tap w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-green-700 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
+                className="min-h-tap w-full rounded-xl bg-green-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-green-800 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
               >
                 {resolutionBusy === "confirm"
                   ? t("common.loading")

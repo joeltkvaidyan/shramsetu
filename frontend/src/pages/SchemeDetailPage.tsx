@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import {
@@ -18,10 +18,13 @@ import {
   ClipboardList,
   LifeBuoy,
   ShieldAlert,
+  Phone,
+  Printer,
+  Volume2,
 } from "lucide-react";
 import { Screen } from "../components/Screen";
 import SchemeQuickNav from "../components/SchemeQuickNav";
-import { Badge, SkeletonList } from "../components/ui";
+import { Badge, SkeletonList, type BadgeTone } from "../components/ui";
 import {
   getScheme,
   saveScheme,
@@ -37,6 +40,7 @@ import {
 } from "../api/schemesClient";
 import { apiErrorMessage } from "../api/client";
 import { fadeUp, stagger } from "../lib/motion";
+import { speak, speechSupported, stopSpeaking } from "../services/speak";
 
 const APPLICATION_STATUSES = [
   "not_started",
@@ -51,6 +55,13 @@ const APPLICATION_STATUSES = [
 
 type TrackedApplication = Pick<Application, "id" | "status" | "checklist" | "reference_number">;
 
+function statusTone(status: string): BadgeTone {
+  if (status === "eligible") return "success";
+  if (status === "not_eligible") return "danger";
+  if (status === "possibly_eligible") return "warning";
+  return "info";
+}
+
 function SectionCard({
   icon: Icon,
   title,
@@ -63,7 +74,7 @@ function SectionCard({
   return (
     <section className="rounded-xl border border-line bg-surface-raised p-5 shadow-card">
       <h3 className="mb-3 flex items-center gap-2 text-sm font-bold tracking-tight text-ink">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300">
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
         {title}
@@ -111,6 +122,10 @@ export default function SchemeDetailPage() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
+
+  useEffect(() => {
+    return () => stopSpeaking();
+  }, []);
 
   const toggleSave = async () => {
     if (!data) return;
@@ -164,7 +179,7 @@ export default function SchemeDetailPage() {
     setActionError(null);
     setAssistanceBusy(true);
     try {
-      await createAssistance(data.scheme.id, assistanceMsg.trim());
+      await createAssistance(data.scheme.id, assistanceMsg.trim(), i18n.language || "en");
       setAssistanceSent(true);
       setAssistanceMsg("");
     } catch {
@@ -172,6 +187,39 @@ export default function SchemeDetailPage() {
     } finally {
       setAssistanceBusy(false);
     }
+  };
+
+  const readAloud = () => {
+    if (!data) return;
+    const { scheme } = data;
+    const parts = [
+      scheme.name,
+      scheme.department,
+      scheme.description,
+      scheme.eligibility_summary,
+      ...(scheme.recommendation
+        ? [
+            t("schemes.yourEligibility"),
+            t(
+              `schemes.status.${scheme.recommendation.status}`,
+              scheme.recommendation.status.replace(/_/g, " "),
+            ),
+            ...(scheme.recommendation.reasons || []),
+            ...(scheme.recommendation.warnings || []),
+          ]
+        : []),
+      scheme.verification_note
+        ? `${t("schemes.verificationNote")} ${scheme.verification_note}`
+        : "",
+      scheme.helpline ? `${t("schemes.helpline")}: ${scheme.helpline}` : "",
+      t("schemes.benefits"),
+      ...(scheme.benefits || []),
+      t("schemes.requiredDocs"),
+      ...(scheme.required_documents || []),
+      t("schemes.howToApply"),
+      ...(scheme.application_steps || []),
+    ].filter(Boolean);
+    speak(parts.join(". "), i18n.language || "en");
   };
 
   if (loading) {
@@ -186,7 +234,7 @@ export default function SchemeDetailPage() {
   if (error || !data) {
     return (
       <Screen title={t("schemes.detailTitle")} onBack>
-        <p role="alert" className="mt-4 text-sm text-rose-700">
+        <p role="alert" className="mt-4 text-sm text-rose-700 dark:text-rose-300">
           {error || t("schemes.notFound")}
         </p>
       </Screen>
@@ -195,6 +243,7 @@ export default function SchemeDetailPage() {
 
   const { scheme, rules, links, documents } = data;
   const locale = i18n.language || undefined;
+  const helplineTel = scheme.helpline?.match(/\+?\d[\d\s-]{3,}\d/)?.[0].replace(/[^\d+]/g, "");
 
   return (
     <Screen title={t("schemes.detailTitle")} onBack>
@@ -209,7 +258,7 @@ export default function SchemeDetailPage() {
         {actionError && (
           <p
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+            className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300"
           >
             {actionError}
           </p>
@@ -221,7 +270,7 @@ export default function SchemeDetailPage() {
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-4">
-              <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 sm:flex">
+              <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300 sm:flex">
                 <Landmark className="h-6 w-6" aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -244,8 +293,8 @@ export default function SchemeDetailPage() {
               aria-pressed={scheme.saved}
               className={`flex h-10 min-h-0 w-10 shrink-0 items-center justify-center rounded-lg border transition ${
                 scheme.saved
-                  ? "border-brand-200 bg-brand-50 text-brand-700"
-                  : "border-line text-ink-muted hover:border-brand-200 hover:text-brand-700"
+                  ? "border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-800 dark:bg-brand-900/40 dark:text-brand-300"
+                  : "border-line text-ink-muted hover:border-brand-200 hover:text-brand-700 dark:hover:border-brand-800 dark:hover:text-brand-300"
               }`}
             >
               {scheme.saved ? (
@@ -263,6 +312,38 @@ export default function SchemeDetailPage() {
             </p>
           )}
 
+          {scheme.helpline && (
+            <p className="mt-3 flex items-start gap-2 text-sm text-ink-secondary">
+              <Phone
+                className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300"
+                aria-hidden="true"
+              />
+              <span>
+                <span className="font-semibold text-ink">{t("schemes.helpline")}:</span>{" "}
+                {helplineTel ? (
+                  <a
+                    href={`tel:${helplineTel}`}
+                    className="font-semibold text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
+                  >
+                    {scheme.helpline}
+                  </a>
+                ) : (
+                  scheme.helpline
+                )}
+              </span>
+            </p>
+          )}
+
+          {scheme.verification_note && (
+            <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                <span className="font-semibold">{t("schemes.verificationNote")}</span>{" "}
+                {scheme.verification_note}
+              </span>
+            </p>
+          )}
+
           {scheme.integration_status === "no_public_api" && (
             <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -277,7 +358,67 @@ export default function SchemeDetailPage() {
                 : "—",
             })}
           </p>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {speechSupported() && (
+              <button
+                type="button"
+                onClick={readAloud}
+                className="inline-flex min-h-tap items-center gap-1.5 rounded-lg border border-line bg-surface-raised px-3 py-2 text-sm font-semibold text-ink-secondary transition hover:border-brand-200 hover:text-brand-700 dark:hover:border-brand-800 dark:hover:text-brand-300"
+              >
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+                {t("schemes.readAloud")}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex min-h-tap items-center gap-1.5 rounded-lg border border-line bg-surface-raised px-3 py-2 text-sm font-semibold text-ink-secondary transition hover:border-brand-200 hover:text-brand-700 dark:hover:border-brand-800 dark:hover:text-brand-300"
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              {t("schemes.print")}
+            </button>
+          </div>
         </motion.section>
+
+        {scheme.recommendation && (
+          <motion.section
+            variants={fadeUp}
+            className="rounded-xl border border-line bg-surface-raised p-5 shadow-card"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold tracking-tight text-ink">
+                {t("schemes.yourEligibility")}
+              </h3>
+              <Badge tone={statusTone(scheme.recommendation.status)} dot>
+                {t(
+                  `schemes.status.${scheme.recommendation.status}`,
+                  scheme.recommendation.status.replace(/_/g, " "),
+                )}
+              </Badge>
+            </div>
+            {scheme.recommendation.reasons?.length > 0 && (
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-ink-secondary">
+                {scheme.recommendation.reasons.map((r, i) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ul>
+            )}
+            {scheme.recommendation.warnings?.length > 0 && (
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs text-amber-700 dark:text-amber-300">
+                {scheme.recommendation.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            )}
+            <Link
+              to="/worker/eligibility"
+              className="mt-3 inline-flex min-h-tap items-center gap-1 text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300"
+            >
+              {t("schemes.navEligibility")}
+            </Link>
+          </motion.section>
+        )}
 
         <div className="grid gap-4 lg:grid-cols-3">
           <motion.div variants={fadeUp} className="space-y-4 lg:col-span-2">
@@ -330,7 +471,7 @@ export default function SchemeDetailPage() {
                       href={l.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-2 text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
+                      className="flex items-center gap-2 text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline dark:text-brand-300 dark:hover:text-brand-200"
                     >
                       {l.label}
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -351,7 +492,7 @@ export default function SchemeDetailPage() {
                           href={d.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-medium text-brand-700 hover:underline"
+                          className="font-medium text-brand-700 hover:underline dark:text-brand-300"
                         >
                           {t("schemes.open")}
                         </a>
@@ -367,7 +508,7 @@ export default function SchemeDetailPage() {
             {/* Application tracker */}
             <section className="rounded-xl border border-line bg-surface-raised p-5 shadow-card">
               <h3 className="mb-3 flex items-center gap-2 text-sm font-bold tracking-tight text-ink">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300">
                   <ClipboardList className="h-4 w-4" aria-hidden="true" />
                 </span>
                 {t("schemes.trackerTitle")}
@@ -400,7 +541,7 @@ export default function SchemeDetailPage() {
                         >
                           {c.done ? (
                             <CheckCircle2
-                              className="h-4 w-4 shrink-0 text-emerald-600"
+                              className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
                               aria-hidden="true"
                             />
                           ) : (
@@ -458,15 +599,23 @@ export default function SchemeDetailPage() {
             {/* Assistance request */}
             <section className="rounded-xl border border-line bg-surface-raised p-5 shadow-card">
               <h3 className="mb-3 flex items-center gap-2 text-sm font-bold tracking-tight text-ink">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300">
                   <LifeBuoy className="h-4 w-4" aria-hidden="true" />
                 </span>
                 {t("schemes.helpTitle")}
               </h3>
               {assistanceSent ? (
-                <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200">
-                  {t("schemes.assistanceSent")}
-                </p>
+                <div className="space-y-2">
+                  <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200">
+                    {t("schemes.assistanceSent")}
+                  </p>
+                  <Link
+                    to="/worker/scheme-assistance"
+                    className="inline-flex min-h-tap items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300"
+                  >
+                    {t("schemes.navAssistance")}
+                  </Link>
+                </div>
               ) : (
                 <div className="space-y-2.5">
                   <label htmlFor="assistance-message" className="sr-only">

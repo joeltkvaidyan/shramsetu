@@ -85,7 +85,7 @@ export function BottomNav() {
                       aria-hidden="true"
                     />
                     {badge && unread > 0 && (
-                      <span className="absolute -right-1 -top-1 z-10 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-gray-900">
+                      <span className="absolute -right-1 -top-1 z-10 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-gray-900">
                         {unread > 9 ? "9+" : unread}
                       </span>
                     )}

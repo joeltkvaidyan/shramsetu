@@ -221,7 +221,7 @@ button.btn-secondary:disabled {
   @apply w-full border-collapse text-left text-sm;
 }
 .table-exec thead th {
-  @apply border-b border-line bg-surface-sunken px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-ink-muted;
+  @apply border-b border-line bg-surface-sunken px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary;
 }
 .table-exec tbody td {
   @apply border-b border-line px-4 py-3 align-middle text-ink-secondary;
