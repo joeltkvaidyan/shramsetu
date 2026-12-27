@@ -55,6 +55,39 @@ const APPLICATION_STATUSES = [
 
 type TrackedApplication = Pick<Application, "id" | "status" | "checklist" | "reference_number">;
 
+const HELPLINE_NUMBER = /\+?\d[\d\s-]{3,}\d/g;
+const TEL_CHIP =
+  "inline-flex min-h-tap items-center whitespace-nowrap rounded-lg border border-line bg-surface-raised px-2.5 font-semibold text-brand-700 transition hover:border-brand-200 hover:underline dark:text-brand-300 dark:hover:border-brand-800";
+
+function telHref(raw: string): string {
+  return `tel:${raw.replace(/[^\d+]/g, "")}`;
+}
+
+/** Helpline line where every phone number is its own `tel:` link. */
+function HelplineValue({ text }: { text: string }) {
+  const matches = Array.from(text.matchAll(HELPLINE_NUMBER));
+  if (matches.length === 0) return <>{text}</>;
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  for (const match of matches) {
+    const start = match.index ?? 0;
+    const before = text.slice(last, start).trim();
+    // A bare separator between two numbers is just noise once both are chips.
+    const bareSeparator = last > 0 && /^[·/|•,;-]+$/.test(before);
+    if (before && !bareSeparator) parts.push(<span key={`t-${start}`}>{before}</span>);
+    const raw = match[0];
+    parts.push(
+      <a key={start} href={telHref(raw)} className={TEL_CHIP}>
+        {raw}
+      </a>,
+    );
+    last = start + raw.length;
+  }
+  const after = text.slice(last).trim();
+  if (after) parts.push(<span key="tail">{after}</span>);
+  return <>{parts}</>;
+}
+
 function statusTone(status: string): BadgeTone {
   if (status === "eligible") return "success";
   if (status === "not_eligible") return "danger";
@@ -243,7 +276,6 @@ export default function SchemeDetailPage() {
 
   const { scheme, rules, links, documents } = data;
   const locale = i18n.language || undefined;
-  const helplineTel = scheme.helpline?.match(/\+?\d[\d\s-]{3,}\d/)?.[0].replace(/[^\d+]/g, "");
 
   return (
     <Screen title={t("schemes.detailTitle")} onBack>
@@ -313,25 +345,18 @@ export default function SchemeDetailPage() {
           )}
 
           {scheme.helpline && (
-            <p className="mt-3 flex items-start gap-2 text-sm text-ink-secondary">
+            <div className="mt-3 flex items-start gap-2 text-sm text-ink-secondary">
               <Phone
                 className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300"
                 aria-hidden="true"
               />
-              <span>
-                <span className="font-semibold text-ink">{t("schemes.helpline")}:</span>{" "}
-                {helplineTel ? (
-                  <a
-                    href={`tel:${helplineTel}`}
-                    className="font-semibold text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
-                  >
-                    {scheme.helpline}
-                  </a>
-                ) : (
-                  scheme.helpline
-                )}
-              </span>
-            </p>
+              <div className="min-w-0">
+                <p className="font-semibold text-ink">{t("schemes.helpline")}:</p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  <HelplineValue text={scheme.helpline} />
+                </div>
+              </div>
+            </div>
           )}
 
           {scheme.verification_note && (

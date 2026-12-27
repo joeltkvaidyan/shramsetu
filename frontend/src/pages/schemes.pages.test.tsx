@@ -218,7 +218,8 @@ describe("SchemeDetailPage", () => {
 
     expect(await screen.findByText("Ayushman Bharat PM-JAY")).toBeInTheDocument();
     expect(screen.getByText(/Enrolment status is being checked/)).toBeInTheDocument();
-    expect(screen.getByText(/PM-JAY helpline: 14555/)).toBeInTheDocument();
+    expect(screen.getByText(/PM-JAY helpline:/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "14555" })).toHaveAttribute("href", "tel:14555");
     expect(screen.getByRole("button", { name: "schemes.print" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "schemes.save" }));
