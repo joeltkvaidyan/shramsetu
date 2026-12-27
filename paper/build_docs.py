@@ -4,7 +4,9 @@
 Inputs
 ------
 manuscript.md                         full manuscript body (Markdown, APA 7)
-metadata.json                         title, authors, statements
+manuscript_ejisdc.md                    EJISDC main-text source (anonymous, EJISDC abstract, 6 keywords)
+cover_letter_ejisdc.md                  cover letter for EJISDC
+metadata.json                         title, authors, statements, EJISDC running title and bios
 figures/*.png                         three figures
 cover_letter_information_development.md
 
@@ -201,6 +203,48 @@ def load_sage_references() -> list[str]:
     return [p.strip() for p in text.split("\n\n") if p.strip()]
 
 
+def load_ejisdc_manuscript() -> dict:
+    """Load the EJISDC main-text source.
+
+    EJISDC wants one anonymous main-text file containing the title, abstract,
+    keywords, body and references. manuscript_ejisdc.md is written in that
+    shape, so there is no author block to strip.
+    """
+    meta = load_metadata()
+    text = (ROOT / "manuscript_ejisdc.md").read_text(encoding="utf-8")
+    lines = text.splitlines()
+
+    def index_of(predicate, start=0):
+        for idx in range(start, len(lines)):
+            if predicate(lines[idx]):
+                return idx
+        raise ValueError("Section not found")
+
+    title = lines[0].lstrip("# ").strip()
+    abs_idx = index_of(lambda l: l.strip() == "## Abstract")
+    kw_idx = index_of(lambda l: l.strip().startswith("**Keywords:**"), abs_idx)
+    body_idx = index_of(lambda l: l.strip() == "## 1. Introduction", kw_idx)
+    ref_idx = index_of(lambda l: l.strip() == "## References", body_idx)
+
+    abstract = "\n".join(lines[abs_idx + 1 : kw_idx]).strip()
+    keywords = lines[kw_idx].replace("**Keywords:**", "").strip()
+    body_lines = lines[body_idx:ref_idx]
+    body_text = "\n".join(body_lines)
+    refs = [p.strip() for p in "\n".join(lines[ref_idx + 1 :]).split("\n\n") if p.strip()]
+
+    return {
+        "meta": meta,
+        "title": title,
+        "abstract": abstract,
+        "keywords": keywords,
+        "body_blocks": parse_blocks(body_lines),
+        "body_text": body_text,
+        "references": refs,
+        "word_count": count_words(body_text),
+        "abstract_words": len(abstract.split()),
+    }
+
+
 def sage_variant(data: dict) -> dict:
     """Return a copy of the manuscript adapted to Sage Harvard conventions."""
     import copy
@@ -223,6 +267,18 @@ def sage_variant(data: dict) -> dict:
         if "caption" in block:
             block["caption"] = fix(block["caption"])
     return d
+
+
+def save_docx(doc, path: Path) -> Path:
+    """Save a DOCX file. If it is open in Word, write a sibling copy instead."""
+    try:
+        doc.save(path)
+    except PermissionError:
+        alt = path.with_name(path.stem + "_new" + path.suffix)
+        doc.save(alt)
+        print(f"WARNING: {path.name} is open in another app; wrote {alt.name} instead")
+        return alt
+    return path
 
 
 # ---------------------------------------------------------------------------
@@ -363,6 +419,9 @@ def add_table(doc, rows):
             if i == 0:
                 for run in p.runs:
                     run.bold = True
+            # Keep the whole table on one page with its caption.
+            if i < len(rows) - 1:
+                p.paragraph_format.keep_with_next = True
 
     # Repeat the header row and keep rows together.
     for ri, row in enumerate(table.rows):
@@ -590,8 +649,7 @@ def build_title_page(data, suffix: str = ""):
     doc = setup_document(author=data["meta"]["corresponding_author"])
     add_title_page_content(doc, data["meta"], data["word_count"])
     path = OUT / f"ShramSetu_Title_Page{suffix}.docx"
-    doc.save(path)
-    return path
+    return save_docx(doc, path)
 
 
 def add_body_blocks(doc, blocks, *, blinded=False):
@@ -630,8 +688,7 @@ def build_manuscript(data, *, blinded: bool, suffix: str = ""):
     add_references(doc, data["references"])
     label = "Blinded" if blinded else "Full"
     path = OUT / f"ShramSetu_Manuscript_{label}{suffix}.docx"
-    doc.save(path)
-    return path
+    return save_docx(doc, path)
 
 
 def build_full_with_title_page(data, suffix: str = ""):
@@ -645,8 +702,7 @@ def build_full_with_title_page(data, suffix: str = ""):
     add_body_blocks(doc, data["body_blocks"], blinded=False)
     add_references(doc, data["references"])
     path = OUT / f"ShramSetu_Manuscript_Full{suffix}.docx"
-    doc.save(path)
-    return path
+    return save_docx(doc, path)
 
 
 # ---------------------------------------------------------------------------
@@ -717,8 +773,14 @@ def blocks_to_html(blocks, *, blinded=False):
                 )
             else:
                 cap = inline_html(caption)
+            # Size the image explicitly: xhtml2pdf otherwise uses the bitmap's
+            # 72-dpi size, which prints the figures too small.
+            with Image.open(ROOT / block["path"]) as im:
+                w, h = im.size
+            width = min(6.3, 7.0 * w / h)
             out.append(
-                f'<div class="figure"><img src="{html.escape(block["path"])}" />'
+                f'<div class="figure"><img src="{html.escape(block["path"])}" '
+                f'style="width: {width:.2f}in" />'
                 f'<p class="caption">{cap}</p></div>'
             )
         else:
@@ -791,7 +853,7 @@ p.small { font-size: 10pt; }
 p.authors { font-size: 12pt; }
 p.table-caption { font-size: 9.5pt; margin: 8pt 0 4pt 0; page-break-after: avoid; }
 p.caption { font-size: 9.5pt; text-align: left; margin: 4pt 0 12pt 0; }
-p.ref { text-indent: -0.5in; margin-left: 0.5in; margin-bottom: 8pt; }
+p.ref { text-indent: -0.5in; margin-left: 0.5in; margin-bottom: 8pt; overflow-wrap: break-word; }
 h1.doctitle { font-size: 16pt; text-align: center; margin-top: 0; }
 ul, ol { margin: 0 0 8pt 0.35in; padding-left: 0.25in; }
 li { margin-bottom: 4pt; }
@@ -801,6 +863,11 @@ th { background: #eeeeee; font-weight: bold; }
 .figure { text-align: center; page-break-inside: avoid; margin: 8pt 0 4pt 0; }
 .figure img { max-width: 100%; }
 .titlepage { page-break-after: always; }
+.titlepage p { font-size: 10pt; margin: 0 0 4pt 0; page-break-inside: avoid; }
+.titlepage h1.doctitle { font-size: 15pt; margin: 0 0 6pt 0; }
+.titlepage h2 { font-size: 11pt; margin: 8pt 0 3pt 0; }
+.titlepage p.small { font-size: 9pt; }
+.titlepage p.authors { font-size: 11pt; }
 .pagebreak { page-break-before: always; }
 #footerContent { text-align: center; font-size: 9pt; color: #555; }
 code { font-family: "Courier New", monospace; font-size: 10pt; }
@@ -881,7 +948,10 @@ def add_letter_block(doc, block):
         add_runs(p, line, size=10.5)
 
 
-def build_cover_letter_docx():
+def build_cover_letter_docx(
+    md_name: str = "cover_letter_information_development.md",
+    out_name: str = "ShramSetu_Cover_Letter_Information_Development.docx",
+):
     doc = Document()
     section = doc.sections[0]
     section.top_margin = section.bottom_margin = Inches(0.85)
@@ -894,17 +964,19 @@ def build_cover_letter_docx():
     doc.core_properties.author = "ShramSetu authors"
     doc.core_properties.title = "Cover letter"
 
-    blocks = parse_letter_blocks(ROOT / "cover_letter_information_development.md")
+    blocks = parse_letter_blocks(ROOT / md_name)
     for block in blocks:
         add_letter_block(doc, block)
 
-    path = OUT / "ShramSetu_Cover_Letter_Information_Development.docx"
-    doc.save(path)
-    return path
+    path = OUT / out_name
+    return save_docx(doc, path)
 
 
-def build_cover_letter_pdf():
-    blocks = parse_letter_blocks(ROOT / "cover_letter_information_development.md")
+def build_cover_letter_pdf(
+    md_name: str = "cover_letter_information_development.md",
+    out_name: str = "ShramSetu_Cover_Letter_Information_Development.pdf",
+):
+    blocks = parse_letter_blocks(ROOT / md_name)
     parts = []
     for block in blocks:
         if block["type"] == "title":
@@ -925,12 +997,226 @@ h2 {{ font-size: 10.5pt; margin: 10pt 0 4pt 0; }}
 </style></head><body>
 {''.join(parts)}
 </body></html>"""
-    path = OUT / "ShramSetu_Cover_Letter_Information_Development.pdf"
+    path = OUT / out_name
     with open(path, "wb") as fh:
         status = pisa.CreatePDF(src=letter_html, dest=fh, encoding="utf-8")
     if status.err:
         raise RuntimeError(f"Cover letter PDF reported {status.err} error(s)")
     return path
+
+
+# ---------------------------------------------------------------------------
+# EJISDC (Wiley) variant
+# ---------------------------------------------------------------------------
+
+def add_ejisdc_title_page_content(doc, meta, data):
+    add_title(doc, meta["ejisdc_title"], size=16)
+
+    p = doc.add_paragraph()
+    fmt_para(p, line=1.15, before=0, after=4, align=WD_ALIGN_PARAGRAPH.CENTER)
+    r = p.add_run(f"{meta['ejisdc_article_type']} for {meta['ejisdc_journal']}")
+    r.italic = True
+    set_run_font(r, 11)
+
+    add_label_para(doc, "Running title:", meta["ejisdc_running_title"], size=11, after=12)
+
+    p = doc.add_paragraph()
+    fmt_para(p, line=1.15, before=0, after=4, align=WD_ALIGN_PARAGRAPH.CENTER)
+    for idx, author in enumerate(meta["authors"]):
+        if idx:
+            r = p.add_run(", ")
+            set_run_font(r, 12)
+        r = p.add_run(author["name"])
+        set_run_font(r, 12)
+        sup = p.add_run("1")
+        sup.font.superscript = True
+        set_run_font(sup, 9)
+
+    affiliation = meta["department"] + ", " + meta["college"] + ", " + meta["address"]
+    p = doc.add_paragraph()
+    fmt_para(p, line=1.15, before=0, after=16, align=WD_ALIGN_PARAGRAPH.CENTER)
+    r = p.add_run("1 " + affiliation)
+    r.italic = True
+    set_run_font(r, 11)
+
+    add_label_para(doc, "Corresponding author:", meta["corresponding_author"], size=11)
+    add_label_para(doc, "Address:", affiliation, size=11, after=2)
+    add_label_para(doc, "Email:", "[email address]", size=11, after=2)
+    add_label_para(doc, "ORCID iD:", "[ORCID iD] (required for the submitting author)", size=11, after=10)
+    add_label_para(
+        doc,
+        "Article statistics:",
+        f"{data['word_count']:,} words of main text (limit 10,000; excluding references); "
+        f"abstract {data['abstract_words']} words (limit 250); "
+        f"{len(meta['ejisdc_keywords'])} keywords (limit 4-6).",
+        size=11,
+    )
+    add_label_para(doc, "Keywords:", ", ".join(meta["ejisdc_keywords"]), size=11, after=12)
+
+    p = doc.add_paragraph()
+    fmt_para(p, first_indent=False, line=1.15, before=6, after=4)
+    r = p.add_run("Author biographies")
+    r.bold = True
+    set_run_font(r, 12)
+    for author in meta["authors"]:
+        bio = meta["ejisdc_bios"][author["name"]]
+        para = doc.add_paragraph()
+        fmt_para(para, first_indent=False, line=1.15, before=0, after=6)
+        rn = para.add_run(author["name"] + ". ")
+        rn.bold = True
+        set_run_font(rn, 11)
+        add_runs(para, bio, size=11)
+
+    add_label_para(doc, "Author contributions:", meta["author_contributions"], size=11, before=4)
+    add_label_para(doc, "Acknowledgements:", meta["acknowledgements"], size=11)
+    add_label_para(doc, "Funding:", meta["funding"], size=11)
+    add_label_para(doc, "Conflict of interest:", meta["conflicts"], size=11)
+    add_label_para(doc, "Ethics:", meta["ethics"], size=11)
+    add_label_para(doc, "Use of generative artificial intelligence:", meta["ai_disclosure"], size=11)
+    add_label_para(doc, "Data and code availability:", meta["data_availability"], size=11)
+    add_label_para(doc, "Repository:", meta["repository"], size=11, after=10)
+
+    p = doc.add_paragraph()
+    fmt_para(p, first_indent=False, line=1.15, before=6, after=0)
+    r = p.add_run(
+        "The main text file is anonymised for double-anonymous review. "
+        "This title page is not sent to reviewers."
+    )
+    r.italic = True
+    set_run_font(r, 10)
+
+
+def build_ejisdc_title_page(data):
+    doc = setup_document(author=data["meta"]["corresponding_author"])
+    add_ejisdc_title_page_content(doc, data["meta"], data)
+    path = OUT / "ShramSetu_Title_Page_EJISDC.docx"
+    return save_docx(doc, path)
+
+
+def build_ejisdc_manuscript(data, *, blinded=True):
+    doc = setup_document(author="Anonymous" if blinded else data["meta"]["corresponding_author"])
+    add_title(doc, data["title"], size=14)
+    add_abstract(doc, data["abstract"], data["keywords"])
+    doc.add_page_break()
+    add_body_blocks(doc, data["body_blocks"], blinded=blinded)
+    add_references(doc, data["references"])
+    label = "Blinded" if blinded else "Full"
+    path = OUT / f"ShramSetu_Manuscript_{label}_EJISDC.docx"
+    return save_docx(doc, path)
+
+
+def build_ejisdc_full(data):
+    doc = setup_document(author=data["meta"]["corresponding_author"])
+    add_ejisdc_title_page_content(doc, data["meta"], data)
+    doc.add_page_break()
+    add_title(doc, data["title"], size=14)
+    add_abstract(doc, data["abstract"], data["keywords"])
+    doc.add_page_break()
+    add_body_blocks(doc, data["body_blocks"], blinded=False)
+    add_references(doc, data["references"])
+    path = OUT / "ShramSetu_Manuscript_Full_EJISDC.docx"
+    return save_docx(doc, path)
+
+
+def ejisdc_title_page_html(data):
+    meta = data["meta"]
+    authors = "".join(
+        f"{html.escape(a['name'])}<sup>1</sup>" + (", " if i < len(meta["authors"]) - 1 else "")
+        for i, a in enumerate(meta["authors"])
+    )
+    bios = "".join(
+        f"<p class='small'><strong>{html.escape(a['name'])}.</strong> "
+        f"{html.escape(meta['ejisdc_bios'][a['name']])}</p>"
+        for a in meta["authors"]
+    )
+    affiliation = f"{meta['department']}, {meta['college']}, {meta['address']}"
+    return f"""
+    <div class="titlepage">
+      <h1 class="doctitle">{html.escape(meta['ejisdc_title'])}</h1>
+      <p class="center"><em>{html.escape(meta['ejisdc_article_type'])} for {html.escape(meta['ejisdc_journal'])}</em></p>
+      <p><strong>Running title:</strong> {html.escape(meta['ejisdc_running_title'])}</p>
+      <p class="center authors">{authors}</p>
+      <p class="center small"><em>1 {html.escape(affiliation)}</em></p>
+      <p><strong>Corresponding author:</strong> {html.escape(meta['corresponding_author'])}</p>
+      <p><strong>Address:</strong> {html.escape(affiliation)}</p>
+      <p><strong>Email:</strong> [email address]</p>
+      <p><strong>ORCID iD:</strong> [ORCID iD] (required for the submitting author)</p>
+      <p><strong>Article statistics:</strong> {data['word_count']:,} words of main text (limit 10,000; excluding references); abstract {data['abstract_words']} words (limit 250); {len(meta['ejisdc_keywords'])} keywords (limit 4-6).</p>
+      <p><strong>Keywords:</strong> {html.escape(', '.join(meta['ejisdc_keywords']))}</p>
+      <h2>Author biographies</h2>
+      {bios}
+      <p><strong>Author contributions:</strong> {html.escape(meta['author_contributions'])}</p>
+      <p><strong>Acknowledgements:</strong> {html.escape(meta['acknowledgements'])}</p>
+      <p><strong>Funding:</strong> {html.escape(meta['funding'])}</p>
+      <p><strong>Conflict of interest:</strong> {html.escape(meta['conflicts'])}</p>
+      <p><strong>Ethics:</strong> {html.escape(meta['ethics'])}</p>
+      <p><strong>Use of generative artificial intelligence:</strong> {html.escape(meta['ai_disclosure'])}</p>
+      <p><strong>Data and code availability:</strong> {html.escape(meta['data_availability'])}</p>
+      <p><strong>Repository:</strong> {html.escape(meta['repository'])}</p>
+      <p class="small"><em>The main text file is anonymised for double-anonymous review. This title page is not sent to reviewers.</em></p>
+    </div>
+    """
+
+
+def build_ejisdc_title_page_pdf(data):
+    page_html = ejisdc_title_page_html(data).replace(
+        'class="titlepage"', 'class="titlepage standalone"'
+    )
+    document_html = f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>{PDF_CSS}
+.titlepage.standalone {{ page-break-after: auto; }}
+</style></head>
+<body>
+{page_html}
+<div id="footerContent">Page <pdf:pagenumber> of <pdf:pagecount></div>
+</body></html>"""
+    path = OUT / "ShramSetu_Title_Page_EJISDC.pdf"
+    with open(path, "wb") as fh:
+        status = pisa.CreatePDF(src=document_html, dest=fh, encoding="utf-8")
+    if status.err:
+        raise RuntimeError(f"Title page PDF reported {status.err} error(s)")
+    return path
+
+
+def build_ejisdc_pdf(data, *, blinded=False):
+    body_html = blocks_to_html(data["body_blocks"], blinded=blinded)
+    refs_html = "".join(f'<p class="ref">{inline_html(r)}</p>' for r in data["references"])
+    front_html = "" if blinded else ejisdc_title_page_html(data)
+    document_html = f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>{PDF_CSS}</style></head>
+<body>
+{front_html}
+<h1>{html.escape(data['title'])}</h1>
+<h1>Abstract</h1>
+<p>{html.escape(data['abstract'])}</p>
+<p><em>Keywords:</em> {html.escape(data['keywords'])}</p>
+<div class="pagebreak"></div>
+{body_html}
+<h1 class="pagebreak">References</h1>
+{refs_html}
+<div id="footerContent">Page <pdf:pagenumber> of <pdf:pagecount></div>
+</body></html>"""
+
+    def link_callback(uri, rel):
+        if uri.startswith("figures/"):
+            return str(ROOT / uri)
+        return uri
+
+    pdf_path = OUT / (
+        "ShramSetu_Manuscript_Blinded_EJISDC.pdf"
+        if blinded
+        else "ShramSetu_Manuscript_EJISDC.pdf"
+    )
+    with open(pdf_path, "wb") as fh:
+        status = pisa.CreatePDF(
+            src=document_html,
+            dest=fh,
+            encoding="utf-8",
+            link_callback=link_callback,
+        )
+    if status.err:
+        raise RuntimeError(f"PDF generation reported {status.err} error(s)")
+    return pdf_path
 
 
 # ---------------------------------------------------------------------------
@@ -957,6 +1243,40 @@ def main():
     outputs.append(build_pdf(id_data, suffix="_InformationDevelopment"))
     outputs.append(build_cover_letter_docx())
     outputs.append(build_cover_letter_pdf())
+
+    ej = load_ejisdc_manuscript()
+    print(
+        f"\nEJISDC: title {len(ej['title'])} chars; abstract {ej['abstract_words']} words; "
+        f"keywords {len([k for k in ej['keywords'].split(';') if k.strip()])}; "
+        f"main text {ej['word_count']:,} words; references {len(ej['references'])}"
+    )
+    outputs.append(build_ejisdc_title_page(ej))
+    outputs.append(build_ejisdc_title_page_pdf(ej))
+    outputs.append(build_ejisdc_manuscript(ej, blinded=True))
+    outputs.append(build_ejisdc_pdf(ej, blinded=True))
+    outputs.append(build_ejisdc_full(ej))
+    ejisdc_pdf = build_ejisdc_pdf(ej)
+    outputs.append(ejisdc_pdf)
+    outputs.append(
+        build_cover_letter_docx("cover_letter_ejisdc.md", "ShramSetu_Cover_Letter_EJISDC.docx")
+    )
+    outputs.append(
+        build_cover_letter_pdf("cover_letter_ejisdc.md", "ShramSetu_Cover_Letter_EJISDC.pdf")
+    )
+
+    # One clearly named file pair that readers can open or download: the full
+    # EJISDC paper (title page, abstract, body, figures, tables, references).
+    import shutil
+
+    full_pdf = OUT / "ShramSetu_Research_Paper_Full.pdf"
+    shutil.copyfile(ejisdc_pdf, full_pdf)
+    outputs.append(full_pdf)
+    full_docx = OUT / "ShramSetu_Research_Paper_Full.docx"
+    full_docx_src = OUT / "ShramSetu_Manuscript_Full_EJISDC.docx"
+    if not full_docx_src.exists():
+        full_docx_src = OUT / "ShramSetu_Manuscript_Full_EJISDC_new.docx"
+    shutil.copyfile(full_docx_src, full_docx)
+    outputs.append(full_docx)
 
     for path in outputs:
         print(f"Wrote {path.relative_to(ROOT)} ({path.stat().st_size:,} bytes)")

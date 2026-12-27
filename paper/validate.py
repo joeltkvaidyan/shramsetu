@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -67,6 +68,10 @@ for name in [
     "ShramSetu_Manuscript_Blinded_InformationDevelopment.docx",
     "ShramSetu_Manuscript_Full_InformationDevelopment.docx",
     "ShramSetu_Cover_Letter_Information_Development.docx",
+    "ShramSetu_Title_Page_EJISDC.docx",
+    "ShramSetu_Manuscript_Blinded_EJISDC.docx",
+    "ShramSetu_Manuscript_Full_EJISDC.docx",
+    "ShramSetu_Cover_Letter_EJISDC.docx",
 ]:
     path = OUT / name
     check(path.exists(), f"{name} exists")
@@ -82,6 +87,7 @@ print("\n== Anonymity ==")
 for name in [
     "ShramSetu_Manuscript_Blinded.docx",
     "ShramSetu_Manuscript_Blinded_InformationDevelopment.docx",
+    "ShramSetu_Manuscript_Blinded_EJISDC.docx",
 ]:
     path = OUT / name
     users = [p.text for p in Document(path).paragraphs]
@@ -112,6 +118,7 @@ print("\n== PDFs ==")
 for name, journal_marker in [
     ("ShramSetu_Manuscript.pdf", "Manuscript prepared for peer review"),
     ("ShramSetu_Manuscript_InformationDevelopment.pdf", "Information Development"),
+    ("ShramSetu_Manuscript_EJISDC.pdf", "The Electronic Journal of Information Systems in Developing Countries"),
 ]:
     path = OUT / name
     check(path.exists(), f"{name} exists")
@@ -140,6 +147,103 @@ check("AI writing assistant" in cover, "cover letter includes the AI-use disclos
 with pymupdf.open(OUT / "ShramSetu_Cover_Letter_Information_Development.pdf") as doc:
     print(f"       {len(doc)} pages")
 
+print("\n== EJISDC package ==")
+meta = json.loads((ROOT / "metadata.json").read_text(encoding="utf-8"))
+check(len(meta["ejisdc_running_title"]) < 45, "EJISDC running title is fewer than 45 characters")
+check(
+    "Artificial Intelligence" in meta["ejisdc_title"] and " AI " not in meta["ejisdc_title"],
+    "EJISDC title spells out abbreviations",
+)
+for name, bio in meta["ejisdc_bios"].items():
+    bio_words = len(bio.split())
+    check(
+        95 <= bio_words <= 200,
+        f"EJISDC biography for {name} is 100-200 words ({bio_words} words)",
+    )
+
+ej_title = docx_text(OUT / "ShramSetu_Title_Page_EJISDC.docx")
+missing = [a for a in AUTHORS if a not in ej_title]
+check(not missing, f"EJISDC title page contains all author names (missing: {missing or 'none'})")
+check("github.com" in ej_title, "EJISDC title page contains the repository URL")
+check(
+    "The Electronic Journal of Information Systems in Developing Countries" in ej_title,
+    "EJISDC title page names the journal",
+)
+check("Running title: From Registration to Claim" in ej_title, "EJISDC title page has the running title")
+check(
+    "[ORCID iD]" in ej_title and "[email address]" in ej_title,
+    "EJISDC title page has ORCID and email placeholders",
+)
+
+ej_blinded = docx_text(OUT / "ShramSetu_Manuscript_Blinded_EJISDC.docx")
+check("Nyaki et al. (2026)" in ej_blinded, "EJISDC main text cites an EJISDC article")
+check(
+    "Use of generative artificial intelligence in this research." in ej_blinded,
+    "EJISDC main text declares generative-AI use in the Methods",
+)
+check("Our epistemological stance" in ej_blinded, "EJISDC main text states the epistemological stance")
+
+cover = pdf_text(OUT / "ShramSetu_Cover_Letter_EJISDC.pdf")
+check(
+    "The Electronic Journal of Information Systems in Developing Countries" in cover,
+    "EJISDC cover letter names the journal",
+)
+check(
+    "Silvia Masiero" in cover and "Richard Heeks" in cover,
+    "EJISDC cover letter suggests a senior editor and reviewers",
+)
+check("generative AI" in cover, "EJISDC cover letter declares generative-AI use")
+with pymupdf.open(OUT / "ShramSetu_Cover_Letter_EJISDC.pdf") as doc:
+    print(f"       {len(doc)} pages")
+
+ej_pdf = pdf_text(OUT / "ShramSetu_Manuscript_EJISDC.pdf")
+check(
+    "Abdurahman, S., & Kabanda, S. (2024)" in ej_pdf,
+    "EJISDC PDF includes the EJISDC references",
+)
+check("Nyaki, E., Nystrand, M. J., & Mwinuka, L. (2026)" in ej_pdf, "EJISDC PDF includes Nyaki et al. (2026)")
+check("Singh, U. (2021)" in ej_pdf, "EJISDC PDF includes Singh (2021)")
+
+print("\n== EJISDC PDF title page and blinded copy ==")
+ej_title_pdf = OUT / "ShramSetu_Title_Page_EJISDC.pdf"
+check(ej_title_pdf.exists(), "ShramSetu_Title_Page_EJISDC.pdf exists")
+if ej_title_pdf.exists():
+    ttext = pdf_text(ej_title_pdf)
+    with pymupdf.open(ej_title_pdf) as doc:
+        print(f"       {len(doc)} pages")
+        check(len(doc) < 4, "EJISDC title page PDF fits in 3 pages")
+    check("From Registration to Claim" in ttext, "EJISDC title page PDF has the running title")
+    check("Author biographies" in ttext, "EJISDC title page PDF has the biographies")
+
+ej_blind_pdf = OUT / "ShramSetu_Manuscript_Blinded_EJISDC.pdf"
+check(ej_blind_pdf.exists(), "ShramSetu_Manuscript_Blinded_EJISDC.pdf exists")
+if ej_blind_pdf.exists():
+    btext = pdf_text(ej_blind_pdf)
+    check("Removed for anonymous review" in btext, "blinded EJISDC PDF has the anonymity note")
+    leaked = [w for w in IDENTIFIERS if has_word(btext, w)]
+    check(not leaked, f"blinded EJISDC PDF has no author identifiers (found: {leaked or 'none'})")
+    check("github.com" not in btext, "blinded EJISDC PDF has no repository URL")
+
+print("\n== Downloadable full paper ==")
+for name in ["ShramSetu_Research_Paper_Full.pdf", "ShramSetu_Research_Paper_Full.docx"]:
+    check((OUT / name).exists(), f"{name} exists")
+full_text = pdf_text(OUT / "ShramSetu_Research_Paper_Full.pdf")
+for marker in [
+    "From Registration to Claim",
+    "Abstract",
+    "1. Introduction",
+    "Figure 1.",
+    "Figure 2.",
+    "Figure 3.",
+    "Table 5.",
+    "References",
+]:
+    check(marker in full_text, f"full paper PDF contains {marker}")
+check(
+    full_text == ej_pdf,
+    "full paper PDF is the same document as the EJISDC reading copy",
+)
+
 print("\n== Word counts ==")
 manuscript = (ROOT / "manuscript.md").read_text(encoding="utf-8")
 body = manuscript.split("## 1. Introduction", 1)[1].split("## References", 1)[0]
@@ -151,6 +255,20 @@ check(body_words <= 8000, "body is within the JoCI 8,000-word limit")
 check(200 <= abstract_words <= 300, "abstract is within the JoCI 200-300-word range")
 id_abstract = (ROOT / "abstract_150.md").read_text(encoding="utf-8").split("\n\n")[1]
 check(len(id_abstract.split()) <= 150, "ID abstract is within 150 words")
+
+ej_text = (ROOT / "manuscript_ejisdc.md").read_text(encoding="utf-8")
+ej_abstract = ej_text.split("## Abstract", 1)[1].split("**Keywords:**", 1)[0].strip()
+ej_kw = ej_text.split("**Keywords:**", 1)[1].split("\n", 1)[0].strip()
+ej_kw_count = len([k for k in ej_kw.split(";") if k.strip()])
+ej_body = ej_text.split("## 1. Introduction", 1)[1].split("## References", 1)[0]
+ej_body_words = len(re.findall(r"\b[\w\u0900-\u0DFF]+\b", ej_body))
+print(
+    f"       EJISDC: abstract {len(ej_abstract.split())} words; keywords {ej_kw_count}; "
+    f"body {ej_body_words:,} words"
+)
+check(len(ej_abstract.split()) <= 250, "EJISDC abstract is within 250 words")
+check(4 <= ej_kw_count <= 6, "EJISDC keywords are within 4-6")
+check(ej_body_words <= 10000, "EJISDC main text is within the 10,000-word limit")
 
 print("\n== Result ==")
 if failures:

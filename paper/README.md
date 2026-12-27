@@ -28,6 +28,10 @@ The repository is public but currently has **no LICENSE file**. This matters onl
 | `abstract_150.md` | 144-word abstract for *Information Development*. |
 | `references_sage_harvard.md` | Sage Harvard reference list for *Information Development*. |
 | `SUBMISSION_GUIDE.md` | No-fee venue comparison, exact submission steps, and policy caveats. |
+| `manuscript_ejisdc.md` | EJISDC main-text source: anonymous, 227-word abstract, 6 keywords, 33 APA references (three from EJISDC), AI-use statement in Section 4.1. |
+| `abstract_ejisdc.md` | 227-word abstract and 6 keywords for the EJISDC portal. |
+| `cover_letter_ejisdc.md` | Cover letter for EJISDC: relevance, AI use, contributions, suggested senior editor and reviewers. |
+| `SUBMISSION_GUIDE_EJISDC.md` | EJISDC template analysis, requirement checklist, exact submission steps, fees, and policy notes. |
 
 ## Output files
 
@@ -56,6 +60,21 @@ The PDFs can be posted on TechRxiv or SSRN at no cost. A preprint is not peer re
 
 ---
 
+### The Electronic Journal of Information Systems in Developing Countries (EJISDC, Wiley) — online journal
+
+The EJISDC build is a separate source (`manuscript_ejisdc.md`); the Information Development and JoCI files below are unchanged. See `SUBMISSION_GUIDE_EJISDC.md` for the full rules and steps.
+
+- `output/ShramSetu_Title_Page_EJISDC.docx` / `.pdf` — title, running title, authors, affiliation, bios (100–200 words each), statements, repository.
+- `output/ShramSetu_Manuscript_Blinded_EJISDC.docx` — anonymous main text file: title, 227-word abstract, 6 keywords, body (8,116 words), APA references. Tables and figures are inside the text.
+- `output/ShramSetu_Manuscript_Full_EJISDC.docx` — title page + main text for the authors' records.
+- `output/ShramSetu_Manuscript_Blinded_EJISDC.pdf` — PDF of the anonymous main text (same text as the blinded DOCX).
+- `output/ShramSetu_Title_Page_EJISDC.pdf` — PDF of the title page.
+- `output/ShramSetu_Manuscript_EJISDC.pdf` — reading copy.
+- `output/ShramSetu_Cover_Letter_EJISDC.docx` / `.pdf` — cover letter.
+- `output/ShramSetu_Research_Paper_Full.pdf` / `.docx` — the full paper in one file (title page, abstract, body, 3 figures, 5 tables, references). Share or download this pair.
+
+EJISDC is free to publish on the subscription route; open access is optional (APC about 3,960 USD). Select the subscription route. The submitting author needs an ORCID iD.
+
 ## What you must fill in
 
 1. Replace `[email address]` in the title page and cover letter with the corresponding author's email.
@@ -63,14 +82,22 @@ The PDFs can be posted on TechRxiv or SSRN at no cost. A preprint is not peer re
 3. Add ORCID iDs if the journal asks for them (none are included yet).
 4. Confirm the author order, corresponding author, funding, conflicts, and ethics statements.
 5. For JoCI only: rewrite the manuscript in your own words and change the AI disclosure to language-editing only.
-6. Before submitting, re-check the target journal's current word limit, abstract limit, reference style, and AI policy.
+6. For EJISDC only: replace `[ORCID iD]` with the submitting author's ORCID iD, and check the four drafted biographies in `metadata.json` (`ejisdc_bios`).
+7. Before submitting, re-check the target journal's current word limit, abstract limit, reference style, and AI policy.
 
 ## Rebuild
 
 ```powershell
-& "C:\Users\joeljiya\AppData\Local\Temp\opencode\paper-venv\Scripts\python.exe" .\build_docs.py
-& "C:\Users\joeljiya\AppData\Local\Temp\opencode\paper-venv\Scripts\python.exe" .\validate.py
+$py = "C:\Users\joeljiya\AppData\Local\Temp\shramsetu-paper-venv\Scripts\python.exe"
+& $py .\build_docs.py
+& $py .\validate.py
 ```
+
+The venv in the temp folder has `python-docx`, `Pillow`, `matplotlib`, `xhtml2pdf`, and `pymupdf` installed. If it is missing, create a new venv and install those five packages.
+
+The DOCX uses Times New Roman, double-spaced. Each table stays on one page with its caption. The PDF uses DejaVu Serif, prints each figure at full text width, and wraps long URLs.
+
+If Word has an output DOCX open, the build writes `*_new.docx` and prints a warning. Close the file in Word and run the build again to replace it.
 
 The build uses `python-docx`, `Pillow`, `matplotlib`, and `xhtml2pdf`. The PDF uses the open-source DejaVu Serif fonts in `fonts/`; the DOCX uses Times New Roman.
 
