@@ -16,7 +16,19 @@ Final-year project scope, stated plainly: what is enforced, what is not.
 ## Controls in place (with where to verify)
 
 **Authentication & sessions**
-- bcrypt password hashing; JWT with 12 h expiry.
+- bcrypt password hashing.
+- The browser holds **no token**. A sign-in sets three cookies: a 15-minute
+  access JWT (`st_access`, httpOnly), a 30-day opaque refresh token
+  (`st_refresh`, httpOnly, path-scoped to `/api/v1/auth`), and a readable CSRF
+  value (`st_csrf`). Every unsafe cookie-authenticated request must echo the
+  CSRF value in `X-CSRF-Token` (double submit), so a cross-site page cannot
+  drive the API with the worker's session.
+- Refresh tokens rotate on every use and only their SHA-256 is stored
+  (`models/Session.js`). Presenting an already-rotated token revokes the whole
+  chain — that is the signature of a copied cookie — and logout revokes
+  server-side, so a stolen token dies with the session instead of living out a
+  12-hour window. Bearer tokens still work for API clients and scripts; they
+  are not exposed to a browser page and cannot be forged cross-site.
 - OTPs: 6 digits, hashed at rest, expiring, resend cooldown, printed **only
   to the server terminal** in dev (`OTP_ECHO_ENABLED`); production boot
   refuses echo mode.
@@ -48,6 +60,12 @@ Final-year project scope, stated plainly: what is enforced, what is not.
   chat text **before** any external AI provider call
   (`ai-service/app/services/pii.py`), applied to both text chat and voice
   transcription flows.
+- Duplicate records from retried submissions: grievance and wage writes accept a
+  client `client_request_id` (or `Idempotency-Key` header), scoped per worker by
+  a partial unique index, so a retry after a lost reply returns the record that
+  already exists (200 + `Idempotent-Replay: true`) instead of filing a second
+  complaint or tripping the paid-day lock. A malformed or absent key changes
+  nothing — those requests behave exactly as before.
 
 **Network & abuse**
 - `helmet` security headers; CORS allowlist whenever `CORS_ORIGINS` is set.
@@ -59,6 +77,12 @@ Final-year project scope, stated plainly: what is enforced, what is not.
   fails), per-IP rate limit, request-size cap.
 
 **Availability / operations**
+- Liveness/readiness split on the Node API too: `/health` answers whenever the
+  process is up and never touches MongoDB (a probe must not restart the API
+  during a DB blip); `/health/ready` answers 503 until `readyState` is
+  connected, so a load balancer keeps traffic off an instance whose queries
+  would fail. SIGTERM/SIGINT close the listener, then the Mongo connection,
+  with a 10s force exit.
 - Liveness/readiness split on the AI service. `/health/live` is 200 whenever
   the process is up; `/health/ready` stays 503 until the required warm-up
   (embedding model + FAISS index) has finished. `start-all.ps1` waits on
@@ -71,17 +95,40 @@ Final-year project scope, stated plainly: what is enforced, what is not.
   key/JWT secret, in-memory Mongo.
 - Bootstrap admin is create-only (password never reset on boot).
 - Audit log for government actions and auth events (actor, IP, success).
+  Rows are chained with `prev_hash`/`entry_hash`; `GET /government/audit-chain`
+  and `server/scripts/verify-audit-chain.js` recompute the chain and report the
+  first broken link.
+- DPDP self-service under `/api/v1/account`: consent read/grant/withdraw, a JSON
+  export of the worker's own data, and erasure. Withdrawn AI consent is enforced
+  on the server (`403 ai_consent_withdrawn`), not only hidden in the UI.
+- SMS spend caps (`SMS_DAILY_BUDGET`, `SMS_PER_RECIPIENT_DAILY_BUDGET`) cover
+  OTP and opt-in notification SMS alike.
 
 ## Known limitations (honest list)
 
-1. **No real SMS.** OTP delivery is a terminal printer. Production needs a
-   gateway integration.
+1. **SMS delivery depends on operator credentials.** The adapter supports
+   MSG91 (Send-OTP v5, DLT template), Twilio and a generic JSON webhook; a
+   failed send deletes the OTP row and answers 502 rather than claiming the
+   code was sent. Production refuses to boot with `SMS_PROVIDER=terminal`
+   unless `SMS_ALLOW_TERMINAL=true` is set on purpose (demonstration only).
+   What is NOT in the repository is the gateway account itself, so a fresh
+   clone still prints OTPs to the terminal in development — and docker compose
+   ships that demo opt-in as its default so the stack boots; the server logs a
+   warning on every boot while it is in effect, and a deployment real workers
+   sign in to must set a provider and `SMS_ALLOW_TERMINAL=false`.
 2. **No HTTPS termination here.** TLS must be handled by a reverse proxy or
    load balancer.
-3. **Client-side document PIN lock is convenience only.** It gates UI
-   access on a shared device; it is not encryption and provides no
-   protection against someone with the worker's API token. The real
-   protection is server-side encryption of stored files.
+3. **The document PIN is a server-side access control, and offline copies are
+   encrypted with it.** The PIN digest (scrypt), attempt counter and
+   five-minute lockout live on the user row, and `GET /documents/:id/download`
+   refuses a request without a 10-minute wallet token once a PIN exists — so
+   holding a stolen session is not enough to pull Aadhaar cards. Documents
+   cached for offline viewing are AES-256-GCM encrypted with a key derived from
+   the PIN (PBKDF2-SHA256, 310k iterations, device salt), so the IndexedDB
+   contents are unreadable once the wallet locks, and the store is wiped on
+   logout. What this does NOT do: it cannot stop someone who knows the PIN from
+   reading a cached file, and it does not protect a document already opened in
+   another tab's memory.
 4. **Liveness cache window.** A deactivated user can keep working for up to
    30 s after deactivation (cache TTL); zero the TTL to trade performance
    for strictness.
@@ -95,15 +142,28 @@ Final-year project scope, stated plainly: what is enforced, what is not.
    injection questions are refused (measured 11/11 in the eval), and the
    system prompt carries no secrets, but generation-time hardening of a
    hosted LLM can never be guaranteed.
-8. **Audit log is append-only within the app**, not tamper-evident (no
-   hash chain / external sink).
-9. **No backups/DR story** in this repository; a real deployment needs
-   MongoDB backups and key-escrow procedures for `DOC_MASTER_KEY` (losing
-   it makes every wallet file unrecoverable — by design).
+8. **The audit hash chain detects edits but is not independently anchored.**
+   Each row commits to the one before it, so a changed or deleted row breaks
+   verification. The chain lives in the same MongoDB, so an attacker who can
+   rewrite the whole collection can also rebuild the chain. An external sink or
+   periodic signed export is still needed.
+9. **Backups exist as scripts, not as a tested procedure.**
+   `server/scripts/backup-mongo.sh` and `restore-mongo.sh` wrap mongodump and
+   mongorestore, and retention cleanup is `server/scripts/purge-retention.js`
+   (run on a timer). No restore drill was executed in this environment (no
+   Docker), so the recovery path is unverified. Key-escrow for `DOC_MASTER_KEY`
+   is still an operator decision: losing it makes every wallet file
+   unrecoverable — by design.
 10. **Eval coverage is retrieval-only** by default (no LLM key needed);
     generation-time grounding quality should be re-measured with `--full`
     when a key is available.
-11. **Known npm advisories in the frontend are unfixed, deliberately.**
+11. **SMS budgets are per-process.** The daily and per-recipient counters in
+    `server/src/utils/smsBudget.js` live in memory and reset on restart. A
+    multi-instance deployment needs a shared counter; until then the cap is a
+    guide, not a hard guarantee. Notification SMS is also opt-in
+    (`SMS_NOTIFY_EVENTS=false` by default), and a gateway without a Flow
+    template is reported as "unsupported" rather than silently dropping.
+12. **Known npm advisories in the frontend are unfixed, deliberately.**
     `npm audit` (re-measured 2026-10-03) reports 7 findings in 2 advisory
     groups, none of them in shipped code:
     - **HIGH — `braces`** stack-exhaustion DoS. Reached through

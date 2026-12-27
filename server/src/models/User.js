@@ -9,7 +9,7 @@ const { Schema } = mongoose;
  */
 const UserSchema = new Schema(
   {
-    worker_id: { type: String, index: true }, // SS-XXXXXX (workers only)
+    worker_id: { type: String }, // SS-XXXXXX (workers only; unique partial index below)
     employee_id: { type: String }, // officials only; unique sparse index below
     role: { type: String, enum: ["worker", "government", "employer", "citizen"], required: true, index: true },
 
@@ -78,9 +78,27 @@ const UserSchema = new Schema(
     // account can only be recovered at a Common Service Centre / labour office.
     recovery_key_hash: { type: String, default: null },
 
+    // Document-wallet PIN, verified server-side: an scrypt digest plus the
+    // attempt counter and lockout. These used to live in localStorage, where
+    // the "hash" was readable and deletable by anyone holding the phone (or
+    // running one line in the console), which made the lock decorative.
+    wallet_pin_hash: { type: String, default: null },
+    wallet_pin_attempts: { type: Number, default: 0 },
+    wallet_pin_locked_until: { type: Date, default: null },
+
     // Privacy notice at registration: worker consented to chat text/voice
     // being processed by third-party AI providers (see the registration UI).
     consent_ai_processing: { type: Boolean, default: false },
+    // DPDP withdrawal record. `consent_ai_processing` alone cannot tell a
+    // torn-down consent from a legacy row that never had one, so the
+    // withdrawal timestamp is the authoritative "no" and the AI routes read it.
+    consent_withdrawn_at: { type: Date, default: null },
+    consent_updated_at: { type: Date, default: null },
+    // Erasure: the row is anonymised, not removed, because a filed complaint
+    // and an employer's payment record still reference it. A worker whose data
+    // was erased must never be able to log in again, and this timestamp is the
+    // record that the request was carried out.
+    erased_at: { type: Date, default: null },
     is_active: { type: Boolean, default: true },
   },
   { timestamps: true, collection: "users" }
@@ -92,9 +110,13 @@ UserSchema.index({ employee_id: 1 }, { unique: true, sparse: true });
 // Worker codes (SS-XXXXXX) must be globally unique: they are printed on
 // IDs, quoted in audits, and are the lookup key for account recovery — a
 // collision would let one worker's recovery key target another's account.
-// Partial (workers only) so officials/employers without a code never
-// collide with each other.
-UserSchema.index({ worker_id: 1 }, { unique: true, partialFilterExpression: { role: "worker" } });
+// Partial (workers WITH a code only): officials/employers never get a code,
+// and a worker row without a code yet (e.g. fixtures) must not collide on
+// null. $gt null excludes both explicit nulls and missing fields.
+UserSchema.index(
+  { worker_id: 1 },
+  { unique: true, partialFilterExpression: { role: "worker", worker_id: { $gt: null } } }
+);
 
 /** Public worker shape (what the frontend Worker type expects). */
 UserSchema.methods.toWorkerJSON = function () {

@@ -6,6 +6,7 @@ import { User } from "../models/User.js";
 import { JOB_OCCUPATIONS } from "../utils/occupations.js";
 import { MIN_MATCH_SCORE, withMatch, withApplicantMatch } from "../utils/jobMatch.js";
 import { authenticate, requireWorker, audit } from "../middleware/auth.js";
+import { notifyWorker } from "../utils/notify.js";
 
 const router = Router();
 
@@ -467,6 +468,19 @@ router.patch("/:id/applications/:applicationId", authenticate, async (req, res) 
       ip: req.ip,
       success: true,
     });
+
+    // "Shortlisted" is triage, not an offer — and the wording the worker
+    // receives has to keep that distinction. It is still worth knowing.
+    if (status === "shortlisted") {
+      await notifyWorker({
+        workerId: application.worker_id,
+        title: "Your job application was shortlisted",
+        body: `The office read your application for "${job.title}" and marked it for follow-up. This is not an offer of work.`,
+        priority: "medium",
+        department: "jobs",
+        event: "job.shortlisted",
+      });
+    }
 
     res.json(withApplicantMatch(application.toOfficialJSON(), job.toJSON()));
   } catch (err) {

@@ -1,0 +1,35 @@
+TITLE: UMANG — One App, Many Government Services (NeGD, MeitY)
+DEPARTMENT: National e-Governance Division (NeGD), Ministry of Electronics and Information Technology (MeitY), Government of India
+AUTHORITY: Ministry of Electronics and Information Technology, Government of India
+SOURCE_URL: https://web.umang.gov.in/help/faqs/list?index=1
+LAST_UPDATED: 2026-12-18
+LAST_VERIFIED: 2026-12-18
+STATUS: current
+---
+UMANG (Unified Mobile Application for New-age Governance) is a one-stop gateway to central and state government schemes and services. It is an initiative of the National e-Governance Division (NeGD), Ministry of Electronics and Information Technology. It is available as a mobile app (Android and iOS), a website, a chatbot and a voice bot.
+
+WHAT YOU CAN DO WITH UMANG:
+- Find information and services from central and state governments in one place.
+- Check application status, bills and transactions.
+- Open DigiLocker documents from inside UMANG.
+- Get help through customer support, live chat and an AI bot.
+
+HOW TO REGISTER:
+1. Open the UMANG website (web.umang.gov.in/landing/) or the UMANG app.
+2. Click Login/Register and enter your mobile number.
+3. Verify the OTP sent to your number.
+4. Set an MPIN to secure your account.
+5. Optionally add your profile details.
+
+SUPPORT:
+- Phone: 10505 (customer support available daily from 10 AM to 6 PM).
+- Email: customercare@umang.gov.in
+- Live chat inside UMANG: Help and Support, then Live Chat.
+
+IMPORTANT FOR WORKERS:
+- UMANG is a gateway. Each service shown in UMANG belongs to its own department, and the department's rules decide eligibility and status.
+- UMANG does not create a new welfare scheme and does not approve applications itself.
+- ShramSetu does not connect to a private UMANG API. Open UMANG directly to use its services.
+
+HELPLINE: 10505 (10 AM to 6 PM)
+WEBSITE: umang.gov.in

@@ -1,0 +1,9 @@
+{
+  "$comment": "Strings that are legitimately identical in every language. Append-only via review; see scripts/check-locales.mjs.",
+  "entries": [
+    {
+      "key": "wages.evidence.workerLine",
+      "reason": "\"{name} · {code}\" is a format string: the worker's own name and code plus a middle-dot separator. There is no language text to translate."
+    }
+  ]
+}

@@ -8,7 +8,9 @@ import {
   computeTotals,
   retainUntil,
 } from "../models/WageSlip.js";
+import { WageSlipRequest } from "../models/WageSlipRequest.js";
 import { authenticate, requireEmployer, requireWorker, audit } from "../middleware/auth.js";
+import { notifyWorker } from "../utils/notify.js";
 import { renderSlipHtml, renderSlipText, resolveLanguage } from "../services/wageSlipRender.js";
 
 const router = Router();
@@ -338,6 +340,12 @@ router.post("/", authenticate, requireEmployer, async (req, res) => {
     engagement.wage_slip_id = slip._id;
     await engagement.save();
 
+    // Issuing the slip is the answer to any pending "please give me a slip".
+    await WageSlipRequest.updateOne(
+      { engagement_id: engagement._id, status: "pending" },
+      { $set: { status: "fulfilled", responded_at: new Date() } },
+    );
+
     await audit({
       actorRole: "employer",
       actorIdentifier: String(req.userId),
@@ -346,6 +354,18 @@ router.post("/", authenticate, requireEmployer, async (req, res) => {
       resourceId: String(slip._id),
       ip: req.ip,
       success: true,
+    });
+
+    // Money evidence reaching the worker is the point of the slip; a document
+    // nobody is told about may as well not exist.
+    await notifyWorker({
+      workerId: engagement.worker_id,
+      title: "Your wage slip is ready",
+      body: `Slip ${slip.slip_number} for ${new Date(engagement.work_date).toISOString().slice(0, 10)} has been issued. Open Wage slips to read, print or copy it.`,
+      priority: "high",
+      department: "wages",
+      event: "wage_slip.issued",
+      sms: true,
     });
 
     res.status(201).json({ wage_slip: slip.toJSON() });
@@ -418,6 +438,182 @@ router.post("/:id/supersede", authenticate, requireEmployer, async (req, res) =>
   } catch (err) {
     console.error("[wage-slips/supersede]", err);
     res.status(500).json({ detail: "Could not supersede the wage slip." });
+  }
+});
+
+// ── Wage-slip requests ───────────────────────────────────────────────
+//
+// The worker asks; the employer issues through the existing POST /. Nothing
+// here can create or alter a slip, so a request cannot become a document the
+// employer never signed.
+
+/** Shape a request with the engagement facts the other side needs to act. */
+function requestJSON(request, engagement) {
+  return {
+    ...request.toJSON(),
+    engagement: engagement
+      ? {
+          id: String(engagement._id),
+          employer_name: engagement.employer_name,
+          worker_name: engagement.worker_name,
+          worker_code: engagement.worker_code ?? null,
+          work_date: engagement.work_date,
+          expected_amount: engagement.expectedAmount(),
+        }
+      : null,
+  };
+}
+
+async function withEngagements(requests) {
+  const ids = requests.map((r) => r.engagement_id);
+  const engagements = ids.length ? await Engagement.find({ _id: { $in: ids } }) : [];
+  const byId = new Map(engagements.map((e) => [String(e._id), e]));
+  return requests.map((r) => requestJSON(r, byId.get(String(r.engagement_id)) ?? null));
+}
+
+// Worker: ask for the slip on a paid engagement.
+router.post("/requests", authenticate, requireWorker, async (req, res) => {
+  try {
+    if (!isOid(req.body?.engagement_id)) {
+      return reject(res, 422, "invalid_engagement", "engagement_id must be an engagement id");
+    }
+    const engagement = await Engagement.findById(req.body.engagement_id);
+    if (!engagement) return reject(res, 404, "engagement_not_found", "Engagement not found");
+    // Only the worker party may ask, and only once there is a payment a slip
+    // could evidence.
+    if (String(engagement.worker_id) !== String(req.userId)) {
+      return reject(res, 404, "engagement_not_found", "Engagement not found");
+    }
+    if (!isIssuable(engagement)) {
+      return reject(
+        res,
+        409,
+        "engagement_not_paid",
+        "A wage slip can be requested once the engagement has been paid.",
+        { status: engagement.status },
+      );
+    }
+    const live = await WageSlip.findOne({ engagement_id: engagement._id, status: "issued" }).select("_id");
+    if (live) {
+      return reject(res, 409, "slip_exists", "A wage slip has already been issued for this engagement.", {
+        wage_slip_id: String(live._id),
+      });
+    }
+
+    const now = new Date();
+    const note = cleanText(req.body?.note, 300);
+    let request = await WageSlipRequest.findOne({ engagement_id: engagement._id });
+    if (request) {
+      // Repeating a pending ask is a no-op, not a second request.
+      if (request.status === "pending") return res.json({ request: requestJSON(request, engagement) });
+      request.status = "pending";
+      request.note = note;
+      request.response_note = null;
+      request.requested_at = now;
+      request.responded_at = null;
+    } else {
+      request = new WageSlipRequest({
+        engagement_id: engagement._id,
+        worker_id: engagement.worker_id,
+        employer_account_id: engagement.employer_account_id,
+        status: "pending",
+        note,
+        requested_at: now,
+      });
+    }
+    await request.save();
+
+    await audit({
+      actorRole: "worker",
+      actorIdentifier: engagement.worker_code || String(req.userId),
+      action: "wage_slip.requested",
+      resourceType: "wage_slip_request",
+      resourceId: String(request._id),
+      ip: req.ip,
+      success: true,
+    });
+
+    res.status(201).json({ request: requestJSON(request, engagement) });
+  } catch (err) {
+    console.error("[wage-slips/requests:create]", err);
+    res.status(500).json({ detail: "Could not send the wage-slip request." });
+  }
+});
+
+// Worker: what I have asked for.
+router.get("/requests/mine", authenticate, requireWorker, async (req, res) => {
+  try {
+    const requests = await WageSlipRequest.find({ worker_id: req.userId })
+      .sort({ requested_at: -1 })
+      .limit(50);
+    res.json({ requests: await withEngagements(requests) });
+  } catch (err) {
+    console.error("[wage-slips/requests:mine]", err);
+    res.status(500).json({ detail: "Could not load your wage-slip requests." });
+  }
+});
+
+// Employer: the requests addressed to me.
+router.get("/requests", authenticate, requireEmployer, async (req, res) => {
+  try {
+    const requests = await WageSlipRequest.find({ employer_account_id: req.userId })
+      .sort({ requested_at: -1 })
+      .limit(100);
+    res.json({ requests: await withEngagements(requests) });
+  } catch (err) {
+    console.error("[wage-slips/requests:list]", err);
+    res.status(500).json({ detail: "Could not load wage-slip requests." });
+  }
+});
+
+// Employer: decline, with a reason the worker can read.
+router.post("/requests/:id/decline", authenticate, requireEmployer, async (req, res) => {
+  try {
+    if (!isOid(req.params.id)) return notFound(res);
+    const request = await WageSlipRequest.findById(req.params.id);
+    if (!request) return notFound(res);
+    if (String(request.employer_account_id) !== String(req.userId)) return notFound(res);
+    if (request.status !== "pending") {
+      return reject(res, 409, "request_not_pending", "This request is no longer pending.", {
+        status: request.status,
+      });
+    }
+    const reason = cleanText(req.body?.reason, 300);
+    if (!reason || reason.length < 5) {
+      return reject(res, 422, "reason_required", "reason must describe the problem in at least 5 characters");
+    }
+
+    request.status = "declined";
+    request.response_note = reason;
+    request.responded_at = new Date();
+    await request.save();
+
+    await audit({
+      actorRole: "employer",
+      actorIdentifier: String(req.userId),
+      action: "wage_slip.request_declined",
+      resourceType: "wage_slip_request",
+      resourceId: String(request._id),
+      ip: req.ip,
+      success: true,
+    });
+
+    // A decline carries a reason precisely so the worker can read it — so it
+    // has to reach them.
+    await notifyWorker({
+      workerId: request.worker_id,
+      title: "Your wage-slip request was declined",
+      body: `The employer declined it. Reason given: ${reason}`,
+      priority: "high",
+      department: "wages",
+      event: "wage_slip.request_declined",
+      sms: true,
+    });
+
+    res.json({ request: request.toJSON() });
+  } catch (err) {
+    console.error("[wage-slips/requests:decline]", err);
+    res.status(500).json({ detail: "Could not decline the wage-slip request." });
   }
 });
 

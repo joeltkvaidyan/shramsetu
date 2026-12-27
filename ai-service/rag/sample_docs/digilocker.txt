@@ -1,0 +1,32 @@
+TITLE: DigiLocker — Digital Document Wallet (MeitY, Government of India)
+DEPARTMENT: Ministry of Electronics and Information Technology (MeitY), Government of India
+AUTHORITY: National e-Governance Division (NeGD), Ministry of Electronics and Information Technology
+SOURCE_URL: https://www.digilocker.gov.in/web/about/faq
+LAST_UPDATED: 2026-12-18
+LAST_VERIFIED: 2026-12-18
+STATUS: current
+---
+DigiLocker is a secure digital document wallet provided by the Government of India under the Digital India programme. It lets citizens access, store, share and verify official documents and certificates issued by registered government departments, educational institutions and other authorised issuers.
+
+KEY FEATURES:
+- Issued documents appear in your account as links (URIs) from the issuing department.
+- Issued documents available through DigiLocker are deemed at par with the physical originals under Rule 9A of the Digital Locker Rules, 2016, subject to applicable law and issuer requirements.
+- Documents are shared only with your explicit consent, and sharing activity is logged.
+- The system is audited by CERT-In empanelled audit agencies.
+
+WHO CAN USE IT: any resident who can complete sign-up. Signing up needs a mobile number or Aadhaar for OTP verification, and identity verification uses Aadhaar-based eKYC.
+
+HOW TO SIGN UP:
+1. Download the DigiLocker app or open digilocker.gov.in.
+2. Register with your mobile number or Aadhaar and verify the OTP.
+3. Complete your identity verification.
+4. Go to Issued Documents and fetch documents from the departments that have issued them to you.
+5. Share a document only after reviewing who is asking and why.
+
+IMPORTANT FOR WORKERS:
+- DigiLocker can hold documents such as driving licence, PAN, vehicle RC, school certificates and some state documents, depending on whether the issuer has made them available.
+- A document NOT yet issued by the department will not appear in DigiLocker. DigiLocker does not create or approve documents.
+- ShramSetu does not connect to a private DigiLocker API. Open the official app or website.
+
+HELPLINE: Help and FAQs at digilocker.gov.in
+WEBSITE: digilocker.gov.in
