@@ -18,5 +18,10 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
+import { configure } from "@testing-library/dom";
+
+// findBy*/waitFor default to 1s. A busy CPU (parallel build or test suite) can
+// push a simple async render past 1s and fail the wait instead of the test.
+configure({ asyncUtilTimeout: 3000 });
 
 afterEach(cleanup);

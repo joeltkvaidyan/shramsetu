@@ -23,5 +23,11 @@ export default defineConfig({
     // DOM assertions to read, and processing it in every test is pure cost.
     css: false,
     include: ["src/**/*.test.{ts,tsx}"],
+    // The slowest tests (axe accessibility runs, userEvent typing, scrypt/PBKDF2
+    // crypto in documentCache) take 2-4s on a quiet machine. The 5s default left
+    // no room when the CPU is busy (another build or test suite running at the
+    // same time), and tests failed with a timeout instead of a real assertion.
+    testTimeout: 20000,
+    hookTimeout: 20000,
   },
 });
