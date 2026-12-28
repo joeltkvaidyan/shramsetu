@@ -568,7 +568,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="px-4 py-6 pb-32 lg:px-8 lg:pb-10">{children}</main>
+        <main id="main-content" tabIndex={-1} className="px-4 py-6 pb-32 lg:px-8 lg:pb-10">
+          {children}
+        </main>
       </div>
 
       {/* Cmd+K command palette */}

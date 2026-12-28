@@ -4,6 +4,8 @@ import helmet from "helmet";
 import mongoose from "mongoose";
 import { config } from "./config.js";
 import { readinessPayload } from "./utils/health.js";
+import { metricsPayload } from "./utils/metrics.js";
+import { requestLogger } from "./middleware/requestLogger.js";
 import { apiLimiter } from "./middleware/rateLimit.js";
 import authRoutes from "./routes/auth.js";
 import grievanceRoutes from "./routes/grievances.js";
@@ -53,6 +55,9 @@ app.use(
   })
 );
 
+// Request log + counters (see /health/metrics).
+app.use(requestLogger);
+
 // General API limiter (auth endpoints add their own stricter limits).
 app.use("/api", apiLimiter);
 
@@ -66,6 +71,12 @@ app.get("/health", (req, res) => res.json({ status: "ok", service: "shramsetu-se
 app.get("/health/ready", (req, res) => {
   const payload = readinessPayload(mongoose.connection.readyState, process.uptime());
   res.status(payload.status === "ready" ? 200 : 503).json(payload);
+});
+
+// Monitoring snapshot: request counts, error count, memory and uptime.
+// Unauthenticated like /health — it carries no user data.
+app.get("/health/metrics", (req, res) => {
+  res.json(metricsPayload({ uptimeSeconds: process.uptime(), memoryRssBytes: process.memoryUsage().rss }));
 });
 
 app.use("/api/v1/auth", authRoutes);

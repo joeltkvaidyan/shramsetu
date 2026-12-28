@@ -594,7 +594,7 @@ export default function GovernmentDashboardPage() {
         </nav>
 
         {/* Content */}
-        <main className="mx-auto max-w-7xl p-4 lg:px-8 lg:py-6">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl p-4 lg:px-8 lg:py-6">
           <motion.div
             key={activeTab}
             initial={{ opacity: 0, y: 8 }}

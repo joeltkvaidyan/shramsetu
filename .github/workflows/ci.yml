@@ -146,6 +146,8 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Bundle size budget
+        run: npm run perf:check
 
   dependency-audit:
     runs-on: ubuntu-latest

@@ -335,7 +335,8 @@
     "chat": "Chat",
     "settings": "Settings",
     "wages": "Wages",
-    "primary": "Primary"
+    "primary": "Primary",
+    "skipToContent": "Skip to main content"
   },
   "wages": {
     "title": "Wage Diary",

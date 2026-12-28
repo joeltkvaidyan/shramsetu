@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { RoleRoute } from "./components/RoleRoute";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { OfflineBanner } from "./components/OfflineBanner";
@@ -46,8 +47,13 @@ import EligibilityCheckerPage from "./pages/EligibilityCheckerPage";
 import SchemeAssistancePage from "./pages/SchemeAssistancePage";
 
 export default function App() {
+  const { t } = useTranslation();
   return (
     <ErrorBoundary>
+      {/* Keyboard users can jump past the navigation straight to the page. */}
+      <a className="skip-link" href="#main-content">
+        {t("nav.skipToContent", "Skip to main content")}
+      </a>
       {/* Above the routes: one strip for the app, shown only when it has
           something to say (offline, or writes still waiting to be sent). */}
       <OfflineBanner />

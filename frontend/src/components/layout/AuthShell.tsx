@@ -95,7 +95,7 @@ export function AuthShell({
       </aside>
 
       {/* Form panel */}
-      <main className="flex min-h-screen flex-col px-4 py-6 sm:px-8 lg:overflow-y-auto lg:px-12">
+      <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col px-4 py-6 sm:px-8 lg:overflow-y-auto lg:px-12">
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
           <div className="flex items-center justify-between">
             <button

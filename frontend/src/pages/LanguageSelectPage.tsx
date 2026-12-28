@@ -35,7 +35,7 @@ export default function LanguageSelectPage() {
         className="absolute inset-0 bg-gradient-to-b from-brand-950/85 via-brand-950/80 to-brand-950/90"
       />
 
-      <main className="relative z-10 flex min-h-screen flex-col items-center justify-center px-4 py-10 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="relative z-10 flex min-h-screen flex-col items-center justify-center px-4 py-10 sm:px-6">
         <header className="mb-7 text-center">
           <span
             className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-brand-700 shadow-lg"

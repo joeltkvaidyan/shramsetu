@@ -422,7 +422,7 @@ export default function EmployerDashboardPage() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto p-4 space-y-6">
+      <main id="main-content" tabIndex={-1} className="max-w-5xl mx-auto p-4 space-y-6">
         {/* Pending review banner — the same gate workers face, mirrored here */}
         {profile && !accepted && (
           <Card className="border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-900/20">

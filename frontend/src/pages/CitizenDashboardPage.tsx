@@ -224,7 +224,7 @@ export default function CitizenDashboardPage() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto p-4 space-y-6">
+      <main id="main-content" tabIndex={-1} className="max-w-3xl mx-auto p-4 space-y-6">
         {/* Stats */}
         <div className="grid grid-cols-3 gap-3">
           {[

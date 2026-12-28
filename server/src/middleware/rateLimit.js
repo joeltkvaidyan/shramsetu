@@ -46,6 +46,9 @@ function limiter(max, message) {
     standardHeaders: "draft-7",
     legacyHeaders: false,
     handler: handler(message),
+    // When the app is not behind a trusted proxy, X-Forwarded-For is ignored,
+    // so the library's XFF validation warning would be noise. Disable it then.
+    validate: { xForwardedForHeader: config.trustProxy !== false },
     // express-rate-limit's `store` can be a Redis store; we keep the
     // built-in MemoryStore as the fallback and apply Redis increments
     // manually via a custom key generator is not supported, so we handle

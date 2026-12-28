@@ -111,7 +111,7 @@ export default function NotificationInboxPage() {
       </header>
 
       {/* Content */}
-      <main className="px-4 -mt-3">
+      <main id="main-content" tabIndex={-1} className="px-4 -mt-3">
         {loading ? (
           <div className="flex items-center justify-center py-16">
             <div className="w-8 h-8 border-2 border-brand-500/30 border-t-brand-500 rounded-full animate-spin" />

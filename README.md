@@ -34,6 +34,9 @@ honestly-scoped AAWAZ explainer (status uncertain, enrolment reported closed
 
 Supported languages: **English, Hindi, Bengali, Telugu, Tamil, Malayalam**.
 
+New here? See [SETUP.md](SETUP.md) for one-command local setup, and
+[CHANGELOG.md](CHANGELOG.md) for recent changes.
+
 ## Interface
 
 The public homepage (`/`) is a redesigned landing page with the ShramSetu
@@ -208,8 +211,8 @@ production database created by this code.
 
 | Suite | Command | Covers |
 |---|---|---|
-| Server unit/security | `cd server && npm test` | 426 tests: scoping, ownership, upload crypto, document-wallet PIN (scrypt, lockout, wallet tokens), cookie sessions (httpOnly, CSRF, refresh rotation/reuse, logout revocation, one role probe, idempotent grievance/wage submissions), rate limits, trust proxy, auth hardening, wage parity (incl. paid-day lock), superadmin officials monitoring, employer acceptance gate, job posting and applicant consent-reveal, citizen service requests, engagement loop (offer → accept → confirm shift → payment) with its transition and diary rules, insurance records (expiry-derived status, masking, jurisdiction-scoped verification, one warning per policy, CSV scope), SLA escalation (one rung per sweep, no duplicate escalation, grace window, scoped overdue view), notification fan-out and its SMS opt-in, SMS budget, DPDP consent/export/erasure, audit hash chain, establishment patterns, batch muster confirm, welfare schemes hub (eligibility outcomes and disclaimer, answer whitelist, saved schemes, application tracker and history, assistance requests, official-only management, jurisdiction-scoped worker data) |
-| Frontend unit/component | `cd frontend && npm test` | 196 tests: idempotency keys (retry reuses, success resets), offline queue replay decisions, session module (CSRF echo, single silent refresh, one role probe, no token storage), role guard states, wallet unlock/idle-lock behaviour, offline-cache AES-GCM round trip and LRU, auth-gate routing, status badge a11y, i18n bundle parity, scheme list save/retry, eligibility status and disclaimer localization |
+| Server unit/security | `cd server && npm test` | 433 tests: scoping, ownership, upload crypto, document-wallet PIN (scrypt, lockout, wallet tokens), cookie sessions (httpOnly, CSRF, refresh rotation/reuse, logout revocation, one role probe, idempotent grievance/wage submissions), rate limits, trust proxy, auth hardening, wage parity (incl. paid-day lock), superadmin officials monitoring, employer acceptance gate, job posting and applicant consent-reveal, citizen service requests, engagement loop (offer → accept → confirm shift → payment) with its transition and diary rules, insurance records (expiry-derived status, masking, jurisdiction-scoped verification, one warning per policy, CSV scope), SLA escalation (one rung per sweep, no duplicate escalation, grace window, scoped overdue view), notification fan-out and its SMS opt-in, SMS budget, DPDP consent/export/erasure, audit hash chain, establishment patterns, batch muster confirm, welfare schemes hub (eligibility outcomes and disclaimer, answer whitelist, saved schemes, application tracker and history, assistance requests, official-only management, jurisdiction-scoped worker data), monitoring metrics, end-to-end smoke flow (register → OTP → scheme application → document upload) |
+| Frontend unit/component | `cd frontend && npm test` | 204 tests: idempotency keys (retry reuses, success resets), offline queue replay decisions, session module (CSRF echo, single silent refresh, one role probe, no token storage), role guard states, wallet unlock/idle-lock behaviour, offline-cache AES-GCM round trip and LRU, auth-gate routing, status badge a11y, i18n bundle parity, scheme list save/retry, eligibility status and disclaimer localization |
 | AI service | `cd ai-service && venv/Scripts/python -m pytest` | 92 tests: corpus integrity, loader, RAG contract, PII, prompt injection, cold-start readiness, STT transcribe regression |
 | End-to-end checks | `cd server && npm run verify` | 34 live checks across both services (incl. wage round trip, paid-day lock, SOS route removed, officials monitoring). Expects the seeded demo dataset — after registering test workers run `npm run demo:reset` or the seed-count checks fail. A check that needs an external provider we have no working key for prints `SKIP` with the reason instead of silently disappearing, and is never counted as a pass |
 | RAG eval harness | `venv/Scripts/python eval/run_eval.py` | hit@1/hit@3, retrieval refusals, per-language → `eval/RESULTS.md` |
@@ -380,8 +383,29 @@ cmd //c "npm run test:direct"                    # or hand it to cmd
 ```
 
 All three forms exit non-zero when a test fails; `test:direct` does not swallow
-the status. Confirmed counts at the time of writing: **server 426/426**,
-**frontend 196/196**.
+the status. Confirmed counts at the time of writing: **server 433/433**,
+**frontend 204/204**.
+
+### Setup and operations commands
+
+- `node scripts/setup.mjs` — checks Node, copies missing `.env` files from
+  their examples and runs `npm install` in `server/` and `frontend/`. Add
+  `--check` to preview without changing files. See [SETUP.md](SETUP.md).
+- `cd frontend && npm run build && npm run perf:check` — checks the gzip
+  bundle budgets: 420 KB JS total, 320 KB for one JS file, 30 KB CSS. CI runs
+  this after the build.
+- `GET /health/metrics` — unauthenticated snapshot with request counts,
+  5xx errors, slow requests (1 s or more), average latency, memory and uptime.
+  It carries no user data. Requests with a status of 400 or more, slow
+  requests, and all requests in development are logged with method, path,
+  status and duration.
+- `cd server && npm run loadtest` — small load test with no extra
+  dependencies. Optional env vars: `BASE_URL`, `TARGET_PATH`, `CONCURRENCY`,
+  `DURATION_S`. Use it to compare changes on your machine, not to claim
+  production capacity.
+- `cd server && npm run backup:verify -- <archive.archive.gz>` — checks the
+  gzip stream and, when present, the `.sha256` checksum of a backup. It does
+  not prove that a restore works; `npm run restore` runs `restore-mongo.sh`.
 
 ### Privacy rights, retention and the audit chain
 

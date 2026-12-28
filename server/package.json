@@ -17,7 +17,10 @@
     "smoke:stack": "node scripts/e2e-smoke.mjs",
     "audit:verify": "node scripts/verify-audit-chain.js",
     "retention:purge": "node scripts/purge-retention.js",
-    "backup": "bash scripts/backup-mongo.sh"
+    "backup": "bash scripts/backup-mongo.sh",
+    "backup:verify": "bash scripts/verify-backup.sh",
+    "restore": "bash scripts/restore-mongo.sh",
+    "loadtest": "node scripts/load-test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

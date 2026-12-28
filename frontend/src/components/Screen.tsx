@@ -74,7 +74,9 @@ export function Screen({
       )}
       {/* pb-28 reserves room for the floating bottom dock on pages that don't
           manage their own bottom padding */}
-      <main className="mx-auto w-full max-w-md flex-1 px-4 pb-28 pt-5">{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-md flex-1 px-4 pb-28 pt-5">
+        {children}
+      </main>
     </div>
   );
 }
