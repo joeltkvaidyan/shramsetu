@@ -74,12 +74,29 @@ export default function ScamCheckerPage() {
       if (item.risk === "high") high++;
       else if (item.risk === "medium") medium++;
     }
-    if (high > 0) return { level: "high" as const, color: "text-red-600", bg: "bg-red-50" };
+    if (high > 0)
+      return {
+        level: "high" as const,
+        color: "text-red-600 dark:text-red-300",
+        bg: "bg-red-50 dark:bg-red-900/20",
+      };
     if (medium >= 2)
-      return { level: "medium" as const, color: "text-orange-600", bg: "bg-orange-50" };
+      return {
+        level: "medium" as const,
+        color: "text-orange-600 dark:text-orange-300",
+        bg: "bg-orange-50 dark:bg-orange-900/20",
+      };
     if (medium >= 1)
-      return { level: "medium" as const, color: "text-orange-600", bg: "bg-orange-50" };
-    return { level: "low" as const, color: "text-green-600", bg: "bg-green-50" };
+      return {
+        level: "medium" as const,
+        color: "text-orange-600 dark:text-orange-300",
+        bg: "bg-orange-50 dark:bg-orange-900/20",
+      };
+    return {
+      level: "low" as const,
+      color: "text-green-600 dark:text-green-300",
+      bg: "bg-green-50 dark:bg-green-900/20",
+    };
   };
 
   const risk = getRiskScore();
@@ -90,9 +107,9 @@ export default function ScamCheckerPage() {
   return (
     <Screen title={t("scamChecker.title", "Scam Risk Checker")} onBack={true}>
       <div className="space-y-4 mt-4 pb-10 px-4">
-        <Card className="!p-4 bg-blue-50 dark:bg-blue-900/20 border-blue-200">
+        <Card className="!p-4 bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
           <div className="flex items-start gap-3">
-            <HelpCircle className="h-5 w-5 text-blue-600 mt-0.5" />
+            <HelpCircle className="h-5 w-5 text-blue-600 dark:text-blue-300 mt-0.5" />
             <div>
               <p className="text-sm text-blue-900 dark:text-blue-100">
                 This is an <strong>explainable checklist</strong> to help spot common recruitment

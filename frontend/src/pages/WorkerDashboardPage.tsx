@@ -200,31 +200,31 @@ export default function WorkerDashboardPage() {
       Icon: FileText,
       label: t("landing.docWalletShort"),
       to: "/worker/documents",
-      tint: "bg-brand-50 text-brand-600",
+      tint: "bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300",
     },
     {
       Icon: IndianRupee,
       label: t("landing.wageDiaryShort"),
       to: "/worker/wages",
-      tint: "bg-amber-50 text-amber-700",
+      tint: "bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
     },
     {
       Icon: Megaphone,
       label: t("landing.grievanceShort"),
       to: "/worker/grievances/new",
-      tint: "bg-rose-50 text-rose-700",
+      tint: "bg-rose-50 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300",
     },
     {
       Icon: BookOpen,
       label: t("landing.schemesShort"),
       to: "/worker/what-can-i-claim",
-      tint: "bg-sky-50 text-sky-700",
+      tint: "bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300",
     },
     {
       Icon: Landmark,
-      label: "Government Schemes",
+      label: t("landing.schemesShort"),
       to: "/worker/schemes",
-      tint: "bg-emerald-50 text-emerald-700",
+      tint: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
     },
   ];
 
@@ -312,7 +312,7 @@ export default function WorkerDashboardPage() {
         {/* Row 1 — KPI metrics */}
         <motion.div
           variants={stagger}
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
           aria-label="Your work snapshot"
         >
           <KpiCard
@@ -417,7 +417,7 @@ export default function WorkerDashboardPage() {
                     className="inline-flex min-h-tap items-center gap-2 rounded-lg border border-white/30 bg-transparent px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 active:scale-[0.98]"
                   >
                     <FilePlus2 className="h-4 w-4" aria-hidden="true" />
-                    New grievance
+                    {t("schemes.shellNewGrievance")}
                   </button>
                 </div>
               </div>
@@ -522,7 +522,7 @@ export default function WorkerDashboardPage() {
             ) : recent.length === 0 ? (
               <div className="p-6">
                 <div className="rounded-xl border border-dashed border-line bg-surface p-8 text-center">
-                  <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                  <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300">
                     <Megaphone className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <p className="mt-3 text-sm text-ink-muted">{t("landing.activityEmpty")}</p>

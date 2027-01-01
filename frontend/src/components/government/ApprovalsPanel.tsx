@@ -107,7 +107,7 @@ export default function ApprovalsPanel() {
       </div>
 
       {error && (
-        <p className="text-rose-700 dark:text-rose-300 text-sm border border-rose-200 bg-rose-50 rounded-xl p-3">
+        <p className="text-rose-700 dark:text-rose-300 text-sm border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-900/20 rounded-xl p-3">
           {error}
         </p>
       )}
@@ -134,10 +134,10 @@ export default function ApprovalsPanel() {
                 <span
                   className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     w.gov_approve_status === "pending"
-                      ? "bg-amber-50 text-amber-700"
+                      ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-200"
                       : w.gov_approve_status === "accepted"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-rose-50 text-rose-700"
+                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200"
+                        : "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-200"
                   }`}
                 >
                   {w.gov_approve_status}

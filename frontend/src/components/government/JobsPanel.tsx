@@ -418,7 +418,7 @@ export default function JobsPanel() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="font-semibold text-slate-100 truncate">{job.title}</h3>
+                    <h3 className="font-semibold text-ink truncate">{job.title}</h3>
                     <p className="text-sm text-ink-muted">
                       {job.employer_name} · {[job.district, job.state].filter(Boolean).join(", ")}
                     </p>
@@ -426,8 +426,8 @@ export default function JobsPanel() {
                   <span
                     className={`shrink-0 px-2 py-0.5 rounded text-xs font-medium ${
                       job.status === "open"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-600/40 text-ink-secondary"
+                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200"
+                        : "bg-surface-sunken text-ink-secondary"
                     }`}
                   >
                     {job.status === "open"
@@ -496,7 +496,7 @@ export default function JobsPanel() {
                             onClick={() => setFilter(value)}
                             className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                               filter === value
-                                ? "bg-slate-200 text-slate-900"
+                                ? "bg-brand-600 text-white"
                                 : "bg-surface-sunken text-ink-secondary hover:bg-surface-sunken"
                             }`}
                           >

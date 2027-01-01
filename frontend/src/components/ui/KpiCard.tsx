@@ -45,7 +45,7 @@ export function KpiCard({
       variants={fadeUp}
       {...hoverLift}
       {...wrapperProps}
-      className={`group flex w-full min-w-0 flex-col rounded-xl border border-line bg-surface-raised p-5 text-left shadow-card ${
+      className={`group flex w-full min-w-0 flex-col rounded-xl border border-line bg-surface-raised p-4 text-left shadow-card sm:p-5 ${
         onClick ? "cursor-pointer transition-colors hover:border-brand-200" : ""
       }`}
     >
@@ -57,7 +57,7 @@ export function KpiCard({
         </span>
       </div>
 
-      <div className="mt-4">
+      <div className="mt-3 sm:mt-4">
         {failed ? (
           <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-300">
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -77,7 +77,7 @@ export function KpiCard({
         <p className="mt-0.5 text-sm font-medium text-ink-muted">{label}</p>
       </div>
 
-      {hint && <span className="mt-4 text-xs text-ink-muted">{hint}</span>}
+      {hint && <span className="mt-3 text-xs leading-snug text-ink-muted sm:mt-4">{hint}</span>}
     </Wrapper>
   );
 }

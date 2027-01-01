@@ -210,12 +210,12 @@ export default function NotificationsPanel({ notifications, onSent }: Notificati
                   <span
                     className={`px-2 py-1 rounded-full text-xs font-medium ${
                       n.priority === "urgent"
-                        ? "bg-rose-50 text-rose-700"
+                        ? "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-200"
                         : n.priority === "high"
-                          ? "bg-orange-500/20 text-orange-400"
+                          ? "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-200"
                           : n.priority === "medium"
-                            ? "bg-yellow-500/20 text-yellow-400"
-                            : "bg-emerald-50 text-emerald-700"
+                            ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200"
+                            : "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200"
                     }`}
                   >
                     {n.priority}

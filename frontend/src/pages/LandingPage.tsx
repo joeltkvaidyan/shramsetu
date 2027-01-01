@@ -92,7 +92,7 @@ export default function LandingPage() {
               id="landing-language"
               value={i18n.language?.slice(0, 2) || "en"}
               onChange={(e) => changeLanguage(e.target.value)}
-              className="hidden min-h-tap rounded-xl border border-line bg-white px-2 text-sm font-semibold text-ink sm:block"
+              className="hidden min-h-tap rounded-xl border border-line bg-surface-raised px-2 text-sm font-semibold text-ink sm:block"
             >
               {SUPPORTED_LANGUAGES.map((l) => (
                 <option key={l.code} value={l.code}>
@@ -113,7 +113,7 @@ export default function LandingPage() {
               onClick={() => setMenuOpen((v) => !v)}
               aria-label="Menu"
               aria-expanded={menuOpen}
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-white text-ink lg:hidden"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-surface-raised text-ink lg:hidden"
             >
               {menuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -124,7 +124,7 @@ export default function LandingPage() {
           </div>
         </div>
         {menuOpen && (
-          <nav aria-label="Mobile" className="border-t border-line bg-white px-4 py-3 lg:hidden">
+          <nav aria-label="Mobile" className="border-t border-line bg-surface-raised px-4 py-3 lg:hidden">
             <div className="flex flex-col gap-1">
               {navLinks.map((l) => (
                 <a

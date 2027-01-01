@@ -171,12 +171,12 @@ export default function GrievanceListPage() {
                     <span className="text-xs font-mono text-gray-400">{g.complaint_number}</span>
                     <div className="flex gap-1">
                       {g.priority === "urgent" && (
-                        <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded">
+                        <span className="text-xs bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-300 px-1.5 py-0.5 rounded">
                           🔴 {t("grievance.priorityUrgent")}
                         </span>
                       )}
                       {g.priority === "high" && (
-                        <span className="text-xs bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded">
+                        <span className="text-xs bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-300 px-1.5 py-0.5 rounded">
                           🟠 {t("grievance.priorityHigh")}
                         </span>
                       )}

@@ -135,10 +135,10 @@ export default function EmployerApprovalsPanel() {
                 <span
                   className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     e.gov_approve_status === "pending"
-                      ? "bg-amber-50 text-amber-700"
+                      ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-200"
                       : e.gov_approve_status === "accepted"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-rose-50 text-rose-700"
+                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200"
+                        : "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-200"
                   }`}
                 >
                   {e.gov_approve_status}
