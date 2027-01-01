@@ -9,10 +9,14 @@ import { AuthProvider } from "./store/AuthContext";
 import { ThemeProvider } from "./store/ThemeContext";
 import { ToastProvider } from "./components/ui/Toast";
 import { applyTextScale, readTextScale } from "./design/textScale";
+import { initErrorTracking } from "./lib/errorTracking";
 
 // Before the first paint: a page that renders at 17px and then jumps to
 // 22px reads as a loading glitch, and on a slow phone it is a visible reflow.
 applyTextScale(readTextScale());
+
+// Optional Sentry error tracking (no-op unless VITE_SENTRY_DSN is set).
+initErrorTracking();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

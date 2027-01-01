@@ -8,6 +8,7 @@ import { seedDemoData } from "./seed/seed.js";
 import { sendExpiryReminders } from "./utils/insuranceReminders.js";
 import { escalateOverdueGrievances } from "./utils/slaEscalation.js";
 import app from "./app.js";
+import { captureError, flushErrorTracking } from "./utils/errorTracking.js";
 
 assertProductionSafe();
 
@@ -27,6 +28,7 @@ if (config.env !== "development" && config.sms.provider === "terminal") {
 // up in the server log instead of vanishing.
 process.on("unhandledRejection", (reason) => {
   console.error("[process] unhandled promise rejection:", reason);
+  captureError(reason, { source: "unhandledRejection" });
 });
 
 async function bootstrap() {
@@ -139,6 +141,7 @@ async function bootstrap() {
       } catch (err) {
         console.error("[server] mongo disconnect:", err);
       }
+      await flushErrorTracking();
       clearTimeout(force);
       console.log("[server] stopped cleanly");
       process.exit(0);
@@ -150,5 +153,6 @@ async function bootstrap() {
 
 bootstrap().catch((err) => {
   console.error("[server] fatal:", err);
+  captureError(err, { source: "bootstrap" });
   process.exit(1);
 });

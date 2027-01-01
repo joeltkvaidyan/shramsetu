@@ -39,6 +39,9 @@ services:
       # Build-time API origin (cross-origin; no nginx proxy on static sites).
       - key: VITE_API_BASE_URL
         value: https://shramsetu-api.onrender.com/api/v1
+      # Public write-only Sentry DSN for the shramsetu-frontend project.
+      - key: VITE_SENTRY_DSN
+        value: https://70757f1b781dac5b566370dd34300d1f@o4512702339809280.ingest.us.sentry.io/4512702352195585
 
   # ── 2. Node API ──────────────────────────────────────────────────────────
   - type: web
@@ -78,6 +81,10 @@ services:
         value: https://shramsetu-web.onrender.com
       - key: AI_SERVICE_URL
         value: https://shramsetu-ai.onrender.com
+      # Sentry error tracking (shramsetu-server project). Optional: leave empty
+      # to disable. Set it in the Render dashboard.
+      - key: SENTRY_DSN
+        sync: false
       - key: JWT_SECRET_KEY
         sync: false
       - key: BOOTSTRAP_ADMIN_PASSWORD

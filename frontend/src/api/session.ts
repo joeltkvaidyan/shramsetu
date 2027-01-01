@@ -21,6 +21,7 @@
  */
 import axios, { type AxiosInstance, type InternalAxiosRequestConfig } from "axios";
 import type { Worker } from "../types";
+import { reportError } from "../lib/errorTracking";
 
 export type SessionRole = "worker" | "employer" | "citizen" | "government";
 
@@ -292,6 +293,19 @@ function isExpiredAuthError(error: unknown): boolean {
 }
 
 /** Wire one axios instance into the cookie session. Idempotent per instance. */
+/**
+ * Report failed API calls that are the server's fault (5xx or a malformed
+ * response). 4xx answers and offline/no-signal errors are normal for workers
+ * on a weak connection and are handled by the UI, so they are not noise in
+ * Sentry.
+ */
+function reportServerFault(error: unknown): void {
+  if (!axios.isAxiosError(error)) return;
+  const status = error.response?.status;
+  if (status === undefined || status < 500) return;
+  reportError(error, { source: "api", status: String(status) });
+}
+
 export function attachSession(instance: AxiosInstance): AxiosInstance {
   instance.defaults.withCredentials = true;
 
@@ -308,6 +322,7 @@ export function attachSession(instance: AxiosInstance): AxiosInstance {
   instance.interceptors.response.use(
     (response) => response,
     async (error: unknown) => {
+      reportServerFault(error);
       const config = axios.isAxiosError(error)
         ? (error.config as RetriableConfig | undefined)
         : undefined;

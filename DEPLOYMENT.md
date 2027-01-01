@@ -171,3 +171,41 @@ Blueprint, mapped one service per Render resource (Render does not run
 - **OTP demo mode:** worker login codes are printed to the `shramsetu-api`
   logs (readable in the Render dashboard). Admin login uses
   `BOOTSTRAP_ADMIN_PASSWORD` (employee id `ADMIN001`).
+
+## Deploy the SPA on Vercel
+
+`vercel.json` at the repo root builds only the frontend (install and build run
+inside `frontend/`) and rewrites client-side routes to `/index.html`.
+
+1. Vercel → Add New → Project → import `joeltkvaidyan/shramsetu`.
+2. Add the project environment variable `VITE_API_BASE_URL` with the public API
+   prefix, e.g. `https://shramsetu-api.onrender.com/api/v1`. Without it the
+   browser calls `/api/v1` on the Vercel domain and gets a 404.
+3. Add the Vercel domain to `CORS_ORIGINS` on the API and keep
+   `COOKIE_SAMESITE=none` (the SPA and API are on different sites).
+4. Deploy. `VITE_SENTRY_DSN` is read from `frontend/.env.production`.
+
+Vercel hosts the static SPA only. The Express API, MongoDB and the Python AI
+service still need Render (blueprint above) or Docker Compose.
+
+## Error tracking (Sentry)
+
+Two Sentry projects are set up under the `shramsetu` organisation:
+
+| Project | Used by | DSN env var |
+|---|---|---|
+| `shramsetu-frontend` | Vite SPA (`@sentry/browser`, lazy chunk) | `VITE_SENTRY_DSN` |
+| `shramsetu-server` | Node API (`@sentry/node`) | `SENTRY_DSN` |
+
+- The frontend DSN is committed in `frontend/.env.production` (a DSN is a
+  public write-only key). Set `VITE_SENTRY_DSN` in Vercel only if you move to
+  your own Sentry project. Empty disables tracking.
+- The server DSN is a setting, not a code default: add `SENTRY_DSN` in the API
+  host (Render dashboard or `server/.env`). Empty disables tracking, so tests
+  and local dev send no events.
+- Events carry stack traces and the HTTP method plus route template only.
+  Request bodies, cookies, headers, query strings and user objects are removed
+  before sending. Performance tracing and session replay are off.
+- Server errors reported: the central Express error handler, unhandled
+  promise rejections and bootstrap failures. Browser errors reported: uncaught
+  errors and unhandled promise rejections.

@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 import { config } from "./config.js";
 import { readinessPayload } from "./utils/health.js";
 import { metricsPayload } from "./utils/metrics.js";
+import { captureError } from "./utils/errorTracking.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { apiLimiter } from "./middleware/rateLimit.js";
 import authRoutes from "./routes/auth.js";
@@ -107,6 +108,7 @@ app.use("/api", (req, res) => res.status(404).json({ detail: "Not found" }));
 // Central error handler
 app.use((err, req, res, next) => {
   console.error("[server]", err);
+  captureError(err, { request: req });
   if (res.headersSent) return;
   if (err?.type === "entity.too.large") return res.status(413).json({ detail: "Request body too large" });
   res.status(500).json({ detail: "Internal server error" });

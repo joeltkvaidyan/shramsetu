@@ -61,6 +61,9 @@ export const config = {
   env: envName,
   debug: bool(process.env.DEBUG, false),
   port: int(process.env.PORT, 8000),
+
+  // Sentry error tracking DSN (public write-only key). Empty = disabled.
+  sentryDsn: process.env.SENTRY_DSN || "",
   // Hop count (or Express value) for X-Forwarded-For; see parseTrustProxy.
   trustProxy: parseTrustProxy(envName),
 
