@@ -27,6 +27,7 @@ describe("vendored fonts", () => {
       [...CSS.matchAll(/font-family:\s*"([^"]+)"/g)].map((match) => match[1]),
     );
     for (const family of [
+      "Fraunces",
       "Inter",
       "Noto Sans Devanagari",
       "Noto Sans Bengali",

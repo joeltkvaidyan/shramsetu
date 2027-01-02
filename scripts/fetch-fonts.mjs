@@ -33,10 +33,13 @@ const ROOT = path.resolve(here, "..");
 const FONT_DIR = path.join(ROOT, "frontend", "public", "fonts");
 const CSS_OUT = path.join(ROOT, "frontend", "src", "design", "fonts.css");
 
-// One Latin face for the interface; one sans per script for the five Indian
-// languages the app ships. Two weights only — 400 for body, 600 for emphasis
-// and buttons — because every extra weight is another download on a phone.
+// Inter carries the interface at every script; Fraunces is the Latin display
+// face for headings and the wordmark (sturdy old-style serif with a public-
+// notice temperament). One sans per script for the five Indian languages the
+// app ships, so headings in those scripts fall back to Noto without a gap.
+// Weights are kept to what is used — every extra weight is another download.
 const FAMILIES = [
+  { query: "Fraunces:opsz,wght@9..144,600;9..144,700", label: "Fraunces" },
   { query: "Inter:wght@400;500;600;700", label: "Inter" },
   { query: "Noto+Sans+Devanagari:wght@400;600", label: "NotoSansDevanagari" },
   { query: "Noto+Sans+Bengali:wght@400;600", label: "NotoSansBengali" },

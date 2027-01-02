@@ -1,18 +1,14 @@
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Building2, ChevronRight, HardHat, House, Landmark, type LucideIcon } from "lucide-react";
 import { Screen } from "../components/Screen";
 
-const ROLES = [
-  { key: "worker", icon: "👷", gradient: "from-amber-400 to-orange-500", path: "/worker/login" },
-  { key: "employer", icon: "🏢", gradient: "from-sky-400 to-blue-600", path: "/employer/login" },
-  { key: "citizen", icon: "🏠", gradient: "from-rose-400 to-pink-600", path: "/citizen/login" },
-  {
-    key: "government",
-    icon: "🏛️",
-    gradient: "from-blue-500 to-indigo-600",
-    path: "/government/login",
-  },
-] as const;
+const ROLES: { key: string; Icon: LucideIcon; path: string }[] = [
+  { key: "worker", Icon: HardHat, path: "/worker/login" },
+  { key: "employer", Icon: Building2, path: "/employer/login" },
+  { key: "citizen", Icon: House, path: "/citizen/login" },
+  { key: "government", Icon: Landmark, path: "/government/login" },
+];
 
 export default function StakeholderSelectPage() {
   const { t } = useTranslation();
@@ -20,31 +16,24 @@ export default function StakeholderSelectPage() {
 
   return (
     <Screen onBack={() => navigate("/")}>
-      <div className="text-center mb-8 animate-fade-up">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t("role.select")}</h1>
-        <p className="text-sm text-gray-400 mt-1">Choose how you want to continue</p>
+      <div className="mb-8 animate-fade-up">
+        <div className="h-1 w-12 bg-accent" aria-hidden="true" />
+        <h1 className="mt-4 text-2xl font-bold text-ink sm:text-3xl">{t("role.select")}</h1>
+        <p className="mt-1 text-sm text-ink-secondary">Choose how you want to continue</p>
       </div>
-      <div className="grid grid-cols-1 gap-4">
-        {ROLES.map((role, i) => (
+      <div className="grid grid-cols-1 gap-3">
+        {ROLES.map(({ key, Icon, path }, i) => (
           <button
-            key={role.key}
-            onClick={() => navigate(role.path)}
-            style={{ animationDelay: `${i * 70}ms` }}
-            className="card flex items-center gap-4 py-5 active:scale-[0.98] transition-all duration-200 text-left
-              hover:shadow-card-hover hover:-translate-y-0.5 hover:border-brand-200 dark:hover:border-brand-800 animate-fade-up group"
+            key={key}
+            onClick={() => navigate(path)}
+            style={{ animationDelay: `${i * 60}ms` }}
+            className="flex animate-fade-up items-center gap-4 rounded-lg border border-line bg-surface-raised p-4 text-left shadow-card transition-colors hover:border-brand-600 active:scale-[0.99]"
           >
-            <span
-              className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${role.gradient} flex items-center justify-center
-                text-2xl shadow-md transition-transform duration-200 group-hover:scale-110 group-hover:rotate-3`}
-            >
-              {role.icon}
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-200">
+              <Icon className="h-5 w-5" aria-hidden="true" />
             </span>
-            <span className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-              {t(`role.${role.key}`)}
-            </span>
-            <span className="ml-auto text-gray-300 dark:text-gray-600 text-xl transition-transform duration-200 group-hover:translate-x-1 group-hover:text-brand-500">
-              ›
-            </span>
+            <span className="text-base font-semibold text-ink sm:text-lg">{t(`role.${key}`)}</span>
+            <ChevronRight className="ml-auto h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
           </button>
         ))}
       </div>

@@ -5,9 +5,10 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        // One Latin face, five script faces, all self-hosted. The browser picks
-        // per glyph, and the unicode-range blocks in fonts.css mean a Hindi
-        // reader never downloads Tamil or Malayalam.
+        // Fraunces is the Latin display face (headings, wordmark); Inter carries
+        // the interface at every script. Five self-hosted Noto faces follow so
+        // Indic headings fall back cleanly. The unicode-range blocks in
+        // fonts.css mean a Hindi reader never downloads Tamil or Malayalam.
         sans: [
           "Inter",
           "Noto Sans Devanagari",
@@ -19,6 +20,7 @@ export default {
           "sans-serif",
         ],
         display: [
+          "Fraunces",
           "Inter",
           "Noto Sans Devanagari",
           "Noto Sans Bengali",
@@ -47,65 +49,76 @@ export default {
           DEFAULT: "var(--color-border)",
           strong: "var(--color-border-strong)",
         },
-        // Indigo ramp. 600 is the primary (#4f46e5), 500 the lighter step
-        // (#6366f1); 300/400 are the dark-theme counterparts.
+        // Marigold accent from the token layer: rules, active markers, the
+        // verified spark. Tailwind needs the name mapped for `bg-accent`,
+        // `border-accent`, `text-accent` and `decoration-accent` to exist.
+        accent: "var(--color-accent)",
+        "on-accent": "var(--color-on-accent)",
+        // Bridge-teal ramp. 600 is the primary (#0e7480, the light-theme
+        // brand), 500 is the lighter step.
         brand: {
-          50: "#eef2ff",
-          100: "#e0e7ff",
-          200: "#c7d2fe",
-          300: "#a5b4fc",
-          400: "#818cf8",
-          500: "#6366f1",
-          600: "#4f46e5",
-          700: "#4338ca",
-          800: "#3730a3",
-          900: "#312e81",
-          950: "#1e1b4b",
+          50: "#eaf7f7",
+          100: "#c9edee",
+          200: "#97dddf",
+          300: "#5cc9cd",
+          400: "#2fb0b6",
+          500: "#178f97",
+          600: "#0e7480",
+          700: "#0b5e68",
+          800: "#0e4a52",
+          900: "#0f3d44",
+          950: "#06262b",
         },
-        // Slate neutrals. Same lightness steps as Tailwind's grey so existing
-        // bg-gray-* / text-gray-* classes stay meaningful.
+        // Neutral ramp with a green-grey cast, so greys sit in the teal world
+        // instead of reading as default blue-slate.
         gray: {
-          50: "#f8fafc",
-          100: "#f1f5f9",
-          200: "#e2e8f0",
-          300: "#cbd5e1",
-          400: "#94a3b8",
-          500: "#64748b",
-          600: "#475569",
-          700: "#334155",
-          800: "#1e293b",
-          900: "#0f172a",
-          950: "#020617",
+          50: "#f4f7f6",
+          100: "#e8eeec",
+          200: "#d5e0dd",
+          300: "#b8c9c6",
+          400: "#8fa5a2",
+          500: "#6b827f",
+          600: "#4e6663",
+          700: "#3a504d",
+          800: "#243b39",
+          900: "#122624",
+          950: "#071918",
         },
-        // Same slate ramp, named for the executive console vocabulary.
+        // Same ramp, named for the executive console vocabulary.
         slate: {
-          50: "#f8fafc",
-          100: "#f1f5f9",
-          200: "#e2e8f0",
-          300: "#cbd5e1",
-          400: "#94a3b8",
-          500: "#64748b",
-          600: "#475569",
-          700: "#334155",
-          800: "#1e293b",
-          900: "#0f172a",
-          950: "#020617",
+          50: "#f4f7f6",
+          100: "#e8eeec",
+          200: "#d5e0dd",
+          300: "#b8c9c6",
+          400: "#8fa5a2",
+          500: "#6b827f",
+          600: "#4e6663",
+          700: "#3a504d",
+          800: "#243b39",
+          900: "#122624",
+          950: "#071918",
         },
-        // Amber accent, used sparingly for highlights and verified marks.
+        // Marigold accent, used sparingly for the verified mark, the active
+        // marker and the bridge-arch highlight.
         gold: {
-          50: "#fffbeb",
-          100: "#fef3c7",
-          200: "#fde68a",
-          300: "#fcd34d",
-          400: "#fbbf24",
-          500: "#f59e0b",
-          600: "#d97706",
+          50: "#fff9eb",
+          100: "#fef0cc",
+          200: "#fce19a",
+          300: "#f8cc5c",
+          400: "#f2b441",
+          500: "#e9a116",
+          600: "#c9820d",
         },
       },
+      // Tighter corner language than the default kit: identity cards are cut
+      // close, not inflated. This overrides the built-in xl/2xl steps too, so
+      // existing rounded-xl/2xl call sites follow.
       borderRadius: {
         sm: "var(--radius-sm)",
         md: "var(--radius-md)",
         lg: "var(--radius-lg)",
+        xl: "0.5rem",
+        "2xl": "0.75rem",
       },
       minHeight: {
         tap: "var(--tap-min)",
@@ -114,14 +127,15 @@ export default {
         tap: "var(--tap-min)",
       },
       boxShadow: {
-        "glow-brand": "0 0 24px -6px rgba(79, 70, 229, 0.4)",
-        "glow-brand-lg": "0 8px 40px -8px rgba(79, 70, 229, 0.45)",
-        // Layered, soft "premium SaaS" elevations (Linear/Stripe-style).
-        card: "0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06)",
+        "glow-brand": "0 0 24px -6px rgba(14, 116, 128, 0.4)",
+        "glow-brand-lg": "0 8px 40px -8px rgba(14, 116, 128, 0.45)",
+        // Flat, ink-edged elevations. A document on a desk casts a short
+        // shadow; the default soft SaaS blur read as generic fog.
+        card: "0 1px 2px rgba(8, 30, 28, 0.05), 0 1px 1px rgba(8, 30, 28, 0.04)",
         "card-hover":
-          "0 4px 10px -2px rgba(15, 23, 42, 0.05), 0 18px 32px -10px rgba(15, 23, 42, 0.14)",
-        lift: "0 2px 4px -2px rgba(15, 23, 42, 0.05), 0 14px 28px -8px rgba(15, 23, 42, 0.12)",
-        dock: "0 8px 40px -4px rgba(15, 23, 42, 0.16), 0 2px 8px -2px rgba(15, 23, 42, 0.08)",
+          "0 2px 6px -1px rgba(8, 30, 28, 0.06), 0 12px 22px -12px rgba(8, 30, 28, 0.22)",
+        lift: "0 1px 2px rgba(8, 30, 28, 0.06), 0 10px 24px -10px rgba(8, 30, 28, 0.2)",
+        dock: "0 8px 40px -4px rgba(8, 30, 28, 0.18), 0 2px 8px -2px rgba(8, 30, 28, 0.08)",
         "ring-inner": "inset 0 1px 0 0 rgba(255, 255, 255, 0.08)",
       },
       keyframes: {

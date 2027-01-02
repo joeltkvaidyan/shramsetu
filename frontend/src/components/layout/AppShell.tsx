@@ -311,7 +311,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 title={compact ? label : undefined}
                 aria-label={compact ? label : undefined}
                 className={({ isActive }) =>
-                  `relative flex min-h-tap items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                  `relative flex min-h-tap items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors ${
                     compact ? "justify-center" : ""
                   } ${
                     isActive
@@ -323,12 +323,18 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {({ isActive }) => (
                   <>
                     {isActive && (
-                      <motion.span
-                        layoutId={layoutId}
-                        className="absolute inset-0 rounded-lg bg-brand-50 ring-1 ring-inset ring-brand-100 dark:bg-brand-900/40 dark:ring-brand-800"
-                        transition={{ duration: DURATION.base, ease: EASE }}
-                        aria-hidden="true"
-                      />
+                      <>
+                        <motion.span
+                          layoutId={layoutId}
+                          className="absolute inset-0 rounded-md bg-brand-50 dark:bg-brand-900/40"
+                          transition={{ duration: DURATION.base, ease: EASE }}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className="absolute left-0 top-1/2 z-10 h-6 w-[3px] -translate-y-1/2 rounded-full bg-accent"
+                          aria-hidden="true"
+                        />
+                      </>
                     )}
                     <Icon
                       className="relative z-10 h-[18px] w-[18px] shrink-0"
@@ -367,7 +373,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       }`}
     >
       <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-700 font-display text-sm font-bold text-white"
         aria-hidden="true"
       >
         {initials(worker?.full_name)}
@@ -558,7 +564,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => navigate("/worker/grievances/new")}
-                className="inline-flex h-10 min-h-0 items-center gap-1.5 rounded-lg bg-brand-600 px-3 text-sm font-semibold text-white shadow-sm shadow-brand-600/25 transition hover:bg-brand-700 active:scale-[0.98]"
+                className="inline-flex h-10 min-h-0 items-center gap-1.5 rounded-lg bg-brand-600 px-3 text-sm font-semibold text-white transition hover:bg-brand-700 active:scale-[0.98]"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">{t("schemes.shellNewGrievance")}</span>

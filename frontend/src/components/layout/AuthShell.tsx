@@ -1,15 +1,13 @@
 import { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { motion } from "framer-motion";
-import { ArrowLeft, CheckCircle2, Headphones, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ShieldCheck } from "lucide-react";
 import { Logo } from "./Logo";
-import { fadeUp, stagger } from "../../lib/motion";
 
 /**
- * Shared layout for all login screens: a deep slate story panel on desktop and
- * a single focused card on mobile. The form itself is passed as children, so
- * existing login logic and validation stay untouched.
+ * Shared layout for all login screens: a deep bridge-teal story panel on
+ * desktop and a single focused form on mobile. The form itself is passed as
+ * children, so existing login logic and validation stay untouched.
  */
 export function AuthShell({
   title,
@@ -35,74 +33,73 @@ export function AuthShell({
   return (
     <div className="min-h-screen bg-surface lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       {/* Story panel */}
-      <aside className="relative hidden overflow-hidden bg-slate-950 text-white lg:flex lg:flex-col lg:justify-between lg:p-10">
+      <aside className="relative hidden overflow-hidden bg-brand-950 text-white lg:flex lg:flex-col lg:p-10">
         <img
           src="/images/hero-workers.jpg"
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover opacity-25"
+          className="absolute inset-0 h-full w-full object-cover opacity-20"
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-slate-950/90 to-brand-900/80" />
-        <div
-          className="pointer-events-none absolute inset-0 bg-dot-grid opacity-20"
+        <div className="absolute inset-0 bg-gradient-to-b from-brand-950/95 via-brand-950/85 to-brand-950" />
+        <svg
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-32 w-full text-white/10"
+          viewBox="0 0 800 120"
+          preserveAspectRatio="none"
           aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -left-24 top-1/3 h-80 w-80 rounded-full bg-brand-500/25 blur-3xl"
-          aria-hidden="true"
-        />
+        >
+          <path
+            className="arch-line"
+            d="M0 100C120 40 300 22 400 22s280 18 400 78"
+            strokeWidth="2"
+          />
+          <path
+            d="M0 108h800M110 108v12M300 108v12M500 108v12M690 108v12"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+        </svg>
         <div className="relative">
           <Link to="/" className="inline-flex">
             <Logo onDark showText tagline size={42} />
           </Link>
         </div>
-        <motion.div
-          variants={stagger}
-          initial="hidden"
-          animate="show"
-          className="relative max-w-md"
-        >
-          <motion.span
-            variants={fadeUp}
-            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white"
-          >
-            <ShieldCheck className="h-3.5 w-3.5 text-brand-300" aria-hidden="true" />
+        <div className="relative mt-auto max-w-md">
+          <p className="flex items-center gap-2 text-sm font-medium text-brand-100">
+            <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
             {t("landing.badgeSecure")}
-          </motion.span>
-          <motion.h2 variants={fadeUp} className="mt-5 text-4xl font-bold leading-tight">
-            {t("landing.heroTitle")}
-          </motion.h2>
-          <motion.p variants={fadeUp} className="mt-4 text-base leading-relaxed text-slate-300">
+          </p>
+          <h2 className="mt-4 text-4xl font-bold leading-[1.1]">{t("landing.heroTitle")}</h2>
+          <p className="mt-4 text-base leading-relaxed text-slate-200">
             {t("landing.heroDesc")}
-          </motion.p>
-          <motion.ul variants={fadeUp} className="mt-6 space-y-3 text-sm text-slate-200">
+          </p>
+          <ul className="mt-7 border-t border-white/15 text-sm text-slate-100">
             {[
               t("landing.featureIdTitle"),
               t("landing.featureSchemeTitle"),
               t("landing.featureGrievanceTitle"),
             ].map((item) => (
-              <li key={item} className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-300" aria-hidden="true" />
+              <li key={item} className="flex items-center gap-2.5 border-b border-white/15 py-3">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
                 {item}
               </li>
             ))}
-          </motion.ul>
-        </motion.div>
-        <p className="relative flex items-center gap-2 text-xs text-slate-400">
-          <Headphones className="h-4 w-4" aria-hidden="true" />
-          {t("landing.badgeSecure")}
-        </p>
+          </ul>
+        </div>
       </aside>
 
       {/* Form panel */}
-      <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col px-4 py-6 sm:px-8 lg:overflow-y-auto lg:px-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex min-h-screen flex-col px-4 py-6 sm:px-8 lg:overflow-y-auto lg:px-12"
+      >
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
           <div className="flex items-center justify-between">
             <button
               type="button"
               onClick={() => navigate(-1)}
               aria-label="Back"
-              className="flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-surface-raised text-ink-secondary shadow-sm transition hover:border-brand-200 hover:text-brand-700"
+              className="flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong bg-surface-raised text-ink-secondary transition hover:border-brand-600 hover:text-brand-700"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -117,18 +114,13 @@ export function AuthShell({
             </Link>
           </div>
 
-          <motion.div variants={stagger} initial="hidden" animate="show" className="my-auto py-8">
-            <motion.div variants={fadeUp}>
-              <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{title}</h1>
-              {subtitle && <p className="mt-2 text-sm text-ink-secondary">{subtitle}</p>}
-            </motion.div>
+          <div className="my-auto py-8">
+            <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{title}</h1>
+            {subtitle && <p className="mt-2 text-sm text-ink-secondary">{subtitle}</p>}
 
-            <motion.div
-              variants={fadeUp}
-              className="mt-6 rounded-xl border border-line bg-surface-raised p-6 shadow-card sm:p-7"
-            >
+            <div className="mt-6 border-l-4 border-accent bg-surface-raised p-6 shadow-card sm:p-7">
               {children}
-            </motion.div>
+            </div>
 
             {footer}
 
@@ -137,13 +129,13 @@ export function AuthShell({
                 <Link
                   key={r.to}
                   to={r.to}
-                  className="inline-flex min-h-tap items-center rounded-full border border-line bg-surface-raised px-3.5 py-2 text-xs font-semibold text-ink-secondary shadow-sm transition hover:border-brand-200 hover:text-brand-700"
+                  className="inline-flex min-h-tap items-center rounded-lg border border-line bg-surface-raised px-3.5 py-2 text-xs font-semibold text-ink-secondary transition hover:border-brand-600 hover:text-brand-700"
                 >
                   {r.label}
                 </Link>
               ))}
             </nav>
-          </motion.div>
+          </div>
         </div>
       </main>
     </div>

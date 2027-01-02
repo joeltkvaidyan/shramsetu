@@ -77,8 +77,10 @@ services:
         value: "false"
       - key: SEED_DEMO_DATA
         value: "false"
+      # SPA origins allowed to call the API: the Render static site and the
+      # Vercel deployment (production alias + project alias).
       - key: CORS_ORIGINS
-        value: https://shramsetu-web.onrender.com
+        value: https://shramsetu-chi.vercel.app,https://shramsetu-joels-projects-f2807335.vercel.app,https://shramsetu-web.onrender.com
       - key: AI_SERVICE_URL
         value: https://shramsetu-ai.onrender.com
       # Sentry error tracking (shramsetu-server project). Optional: leave empty

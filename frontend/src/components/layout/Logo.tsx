@@ -1,9 +1,7 @@
-import { useId } from "react";
-
 /**
- * ShramSetu brand mark: a bridge over three supporting pillars, drawn as a
- * simple geometric SVG so it stays sharp at any size and never needs an extra
- * image request. `onDark` swaps the wordmark to white for dark surfaces.
+ * ShramSetu brand mark: an identity-card tile with one corner cut, carrying a
+ * bridge — marigold arch, white deck and two piers. Flat fill, sharp at any
+ * size, no extra image request. `onDark` swaps the wordmark to white.
  */
 export function Logo({
   size = 40,
@@ -18,7 +16,6 @@ export function Logo({
   tagline?: boolean;
   className?: string;
 }) {
-  const gid = useId().replace(/:/g, "");
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <svg
@@ -29,29 +26,26 @@ export function Logo({
         aria-label="ShramSetu"
         className="shrink-0"
       >
-        <defs>
-          <linearGradient id={`g-${gid}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#6366F1" />
-            <stop offset="100%" stopColor="#4338CA" />
-          </linearGradient>
-        </defs>
-        <rect width="48" height="48" rx="13" fill={`url(#g-${gid})`} />
-        {/* bridge deck */}
+        {/* Card tile with the top-right corner cut, like a punched ID card. */}
         <path
-          d="M9 25c4.5-6 10.5-9 15-9s10.5 3 15 9"
+          d="M8 4H36L44 12V38a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z"
+          fill="#0E7480"
+        />
+        {/* bridge arch */}
+        <path
+          d="M9 27C13 19.5 18 16 24 16s11 3.5 15 11"
           fill="none"
-          stroke="#FBBF24"
-          strokeWidth="3.2"
+          stroke="#F2B441"
+          strokeWidth="3"
           strokeLinecap="round"
         />
-        {/* bridge pillars */}
+        {/* deck and two piers */}
         <path
-          d="M14 27v10M24 27v10M34 27v10M10 37h28"
+          d="M7 29h34M15 29v8M33 29v8"
           stroke="#ffffff"
-          strokeWidth="2.8"
+          strokeWidth="2.6"
           strokeLinecap="round"
         />
-        <circle cx="24" cy="18.5" r="2.4" fill="#ffffff" />
       </svg>
       {showText && (
         <span className="flex flex-col leading-tight">
@@ -64,11 +58,9 @@ export function Logo({
           </span>
           {tagline && (
             <span
-              className={`text-[11px] font-semibold tracking-wide ${
-                onDark ? "text-white/70" : "text-ink-muted"
-              }`}
+              className={`text-xs font-medium ${onDark ? "text-white/75" : "text-ink-muted"}`}
             >
-              Connect • Support • Empower
+              A bridge to welfare
             </span>
           )}
         </span>

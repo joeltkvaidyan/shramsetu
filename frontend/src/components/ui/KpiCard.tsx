@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { RefreshCw, type LucideIcon } from "lucide-react";
-import { fadeUp, hoverLift } from "../../lib/motion";
+import { fadeUp } from "../../lib/motion";
 
 export interface KpiCardProps {
   label: string;
@@ -23,8 +23,8 @@ const iconTones: Record<NonNullable<KpiCardProps["tone"]>, string> = {
 };
 
 /**
- * Executive KPI metric card: icon, big tabular value, label and an optional
- * factual hint. Rises with the staggered grid on mount and lifts 2px on hover.
+ * KPI metric card: icon, big tabular value, label and an optional factual
+ * hint. Rises with the staggered grid on mount; no motion on hover.
  */
 export function KpiCard({
   label,
@@ -43,19 +43,16 @@ export function KpiCard({
   return (
     <Wrapper
       variants={fadeUp}
-      {...hoverLift}
       {...wrapperProps}
-      className={`group flex w-full min-w-0 flex-col rounded-xl border border-line bg-surface-raised p-4 text-left shadow-card sm:p-5 ${
-        onClick ? "cursor-pointer transition-colors hover:border-brand-200" : ""
+      className={`group flex w-full min-w-0 flex-col rounded-lg border border-line bg-surface-raised p-4 text-left shadow-card transition-colors sm:p-5 ${
+        onClick ? "cursor-pointer hover:border-brand-600" : ""
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <span
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${iconTones[tone]}`}
-        >
-          <Icon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-        </span>
-      </div>
+      <span
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${iconTones[tone]}`}
+      >
+        <Icon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+      </span>
 
       <div className="mt-3 sm:mt-4">
         {failed ? (
@@ -72,7 +69,9 @@ export function KpiCard({
             <span className="sr-only">Loading</span>
           </>
         ) : (
-          <p className="text-2xl font-bold tracking-tight text-ink tabular-nums">{value ?? 0}</p>
+          <p className="font-display text-[1.65rem] font-bold leading-none tracking-tight text-ink tabular-nums">
+            {value ?? 0}
+          </p>
         )}
         <p className="mt-0.5 text-sm font-medium text-ink-muted">{label}</p>
       </div>

@@ -1,11 +1,11 @@
 {
-  "name": "ShramSetu — Connect • Support • Empower",
+  "name": "ShramSetu — A bridge to welfare",
   "short_name": "ShramSetu",
   "description": "AI-first multilingual digital welfare platform for migrant workers in India",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F8FAF6",
-  "theme_color": "#075C3B",
+  "background_color": "#F3F5F2",
+  "theme_color": "#0B5E68",
   "orientation": "portrait",
   "icons": [
     {

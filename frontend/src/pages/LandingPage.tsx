@@ -7,7 +7,6 @@ import {
   FileCheck2,
   Megaphone,
   Languages,
-  ArrowRight,
   Menu,
   X,
   ShieldCheck,
@@ -15,16 +14,20 @@ import {
   Phone,
   LogIn,
   Sparkles,
-  ChevronRight,
 } from "lucide-react";
 import { Logo } from "../components/layout/Logo";
 import { SUPPORTED_LANGUAGES } from "../i18n/languages";
 import { setStoredLanguage } from "../i18n";
-import { fadeUp, hoverLift, stagger } from "../lib/motion";
+import { fadeUp, stagger } from "../lib/motion";
 
 /**
  * Public landing page. Every link goes to a real route or an in-page section;
  * the login buttons go to the existing role picker and login pages.
+ *
+ * Visual language: "the labour card" — bridge teal, marigold, cement paper,
+ * Fraunces headings, one arch motif (the hero photograph stands in a bridge
+ * opening; the welfare band carries the drawn span). Sections are separated by
+ * hairline rules rather than identical floating cards.
  */
 export default function LandingPage() {
   const { t, i18n } = useTranslation();
@@ -58,6 +61,13 @@ export default function LandingPage() {
     { href: "#help", label: t("landing.navHelp") },
   ];
 
+  const quickLinks = [
+    { to: "/worker/what-can-i-claim", label: t("landing.schemesShort"), Icon: FileCheck2 },
+    { to: "/worker/chat", label: t("landing.sidebarAi"), Icon: Sparkles },
+    { to: "/worker/grievances", label: t("landing.grievanceShort"), Icon: Megaphone },
+    { to: "/worker/documents", label: t("landing.docWalletShort"), Icon: IdCard },
+  ];
+
   const changeLanguage = (code: string) => {
     i18n.changeLanguage(code);
     setStoredLanguage(code);
@@ -65,19 +75,22 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-surface text-ink">
+      {/* One marigold rule spans the top of the page: the garland at the door. */}
+      <div className="h-1 bg-accent" aria-hidden="true" />
+
       {/* Top bar */}
       <header className="glass sticky top-0 z-30 border-b border-line">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 lg:px-8">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 lg:px-8">
           <Link to="/" aria-label="ShramSetu home" className="flex items-center">
-            <Logo size={40} tagline />
+            <Logo size={38} tagline />
           </Link>
 
-          <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+          <nav aria-label="Main" className="hidden items-center gap-6 lg:flex">
             {navLinks.map((l) => (
               <a
                 key={l.href}
                 href={l.href}
-                className="rounded-lg px-3.5 py-2 text-sm font-semibold text-ink-secondary transition-colors hover:bg-brand-50 hover:text-brand-700"
+                className="text-sm font-medium text-ink-secondary underline-offset-8 transition-colors hover:text-ink hover:underline hover:decoration-accent hover:decoration-2"
               >
                 {l.label}
               </a>
@@ -92,7 +105,7 @@ export default function LandingPage() {
               id="landing-language"
               value={i18n.language?.slice(0, 2) || "en"}
               onChange={(e) => changeLanguage(e.target.value)}
-              className="hidden min-h-tap rounded-xl border border-line bg-surface-raised px-2 text-sm font-semibold text-ink sm:block"
+              className="hidden min-h-tap rounded-lg border border-line-strong bg-surface-raised px-2.5 text-sm font-medium text-ink sm:block"
             >
               {SUPPORTED_LANGUAGES.map((l) => (
                 <option key={l.code} value={l.code}>
@@ -103,7 +116,7 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={() => navigate("/roles")}
-              className="hidden items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 min-h-tap sm:inline-flex"
+              className="hidden min-h-tap items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 sm:inline-flex"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
               {t("landing.navLogin")}
@@ -113,7 +126,7 @@ export default function LandingPage() {
               onClick={() => setMenuOpen((v) => !v)}
               aria-label="Menu"
               aria-expanded={menuOpen}
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-surface-raised text-ink lg:hidden"
+              className="flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong bg-surface-raised text-ink lg:hidden"
             >
               {menuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -124,19 +137,19 @@ export default function LandingPage() {
           </div>
         </div>
         {menuOpen && (
-          <nav aria-label="Mobile" className="border-t border-line bg-surface-raised px-4 py-3 lg:hidden">
-            <div className="flex flex-col gap-1">
+          <nav aria-label="Mobile" className="border-t border-line bg-surface-raised px-5 py-3 lg:hidden">
+            <div className="flex flex-col">
               {navLinks.map((l) => (
                 <a
                   key={l.href}
                   href={l.href}
                   onClick={() => setMenuOpen(false)}
-                  className="flex min-h-tap items-center rounded-xl px-3 text-sm font-semibold text-ink-secondary hover:bg-brand-50"
+                  className="flex min-h-tap items-center border-b border-line text-sm font-medium text-ink-secondary last:border-b-0 hover:text-ink"
                 >
                   {l.label}
                 </a>
               ))}
-              <div className="mt-2 flex gap-2">
+              <div className="mt-3 flex gap-2">
                 <select
                   aria-label={t("landing.selectLanguage")}
                   value={i18n.language?.slice(0, 2) || "en"}
@@ -151,7 +164,7 @@ export default function LandingPage() {
                 </select>
                 <Link
                   to="/roles"
-                  className="inline-flex min-h-tap items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white"
+                  className="inline-flex min-h-tap items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white"
                 >
                   {t("landing.navLogin")}
                 </Link>
@@ -163,139 +176,116 @@ export default function LandingPage() {
 
       {/* Hero */}
       <section id="home" className="relative overflow-hidden">
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-[440px] bg-gradient-to-b from-brand-50/80 to-transparent"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -right-24 top-10 h-72 w-72 rounded-full bg-brand-100/70 blur-3xl"
-          aria-hidden="true"
-        />
         <motion.div
           variants={stagger}
           initial="hidden"
           animate="show"
-          className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 lg:grid-cols-2 lg:gap-14 lg:px-8 lg:py-20"
+          className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:px-8 lg:py-20"
         >
           <motion.div variants={fadeUp}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              {t("landing.badgeSecure")}
-            </span>
-            <h1 className="mt-5 text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-ink sm:text-5xl lg:text-6xl">
+            <p className="flex items-center gap-2 text-sm font-medium text-ink-secondary">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+              {t("landing.trustedBy")}
+            </p>
+            <h1 className="mt-4 max-w-[15ch] text-[2.65rem] font-bold leading-[1.04] tracking-[-0.02em] text-ink sm:text-6xl">
               {t("landing.heroTitle")}
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-secondary sm:text-lg">
+            <p className="mt-5 max-w-[48ch] text-base leading-relaxed text-ink-secondary sm:text-lg">
               {t("landing.heroDesc")}
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-6">
               <Link
                 to="/roles"
-                className="inline-flex min-h-tap items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-3.5 text-base font-semibold text-white shadow-lg shadow-brand-600/25 transition hover:bg-brand-700 active:scale-[0.98]"
+                className="inline-flex min-h-tap items-center justify-center rounded-lg bg-brand-600 px-7 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-brand-700 active:scale-[0.98]"
               >
                 {t("landing.getStarted")}
-                <ArrowRight className="h-5 w-5" aria-hidden="true" />
               </Link>
               <a
                 href="#about"
-                className="inline-flex min-h-tap items-center justify-center gap-2 rounded-xl border border-line bg-surface-raised px-6 py-3.5 text-base font-semibold text-ink shadow-sm transition hover:border-brand-200 hover:text-brand-700 active:scale-[0.98]"
+                className="inline-flex min-h-tap items-center self-start text-base font-semibold text-brand-700 underline decoration-accent decoration-2 underline-offset-[6px] transition hover:text-brand-800 sm:self-auto"
               >
                 {t("landing.learnMore")}
               </a>
             </div>
-            <p className="mt-6 text-sm text-ink-muted">{t("landing.trustedBy")}</p>
           </motion.div>
 
-          <motion.div variants={fadeUp} className="relative">
-            <div className="overflow-hidden rounded-xl border border-line bg-surface-raised p-2 shadow-card-hover">
+          <motion.div variants={fadeUp} className="relative pb-10 sm:pb-6">
+            {/* The photograph stands inside a bridge opening. */}
+            <div className="overflow-hidden rounded-t-[11rem] border border-line border-b-0 bg-surface-sunken">
               <img
                 src="/images/hero-workers.jpg"
                 alt="Indian construction workers at a building site"
-                className="h-64 w-full rounded-lg object-cover sm:h-80 lg:h-[26rem]"
+                className="h-72 w-full object-cover sm:h-96 lg:h-[27rem]"
                 width={1392}
                 height={752}
               />
             </div>
-            <div className="absolute -bottom-5 left-4 right-4 rounded-xl border border-line bg-surface-raised p-4 shadow-lift sm:left-8 sm:right-auto sm:max-w-xs">
-              <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100">
-                  <IdCard className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-sm font-bold text-ink">{t("landing.heroCardTitle")}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
-                    {t("landing.heroCardDesc")}
-                  </p>
-                </div>
+            <div className="h-1.5 w-full bg-accent" aria-hidden="true" />
+            <div className="mt-5 flex items-start gap-3 border-l-2 border-line pl-4 sm:mt-6">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-200">
+                <IdCard className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="font-display text-base font-bold text-ink">
+                  {t("landing.heroCardTitle")}
+                </p>
+                <p className="mt-0.5 text-sm leading-relaxed text-ink-secondary">
+                  {t("landing.heroCardDesc")}
+                </p>
               </div>
             </div>
           </motion.div>
         </motion.div>
       </section>
 
-      {/* Feature highlights */}
-      <section id="services" className="scroll-mt-24 bg-surface-raised py-16 lg:py-20">
-        <div className="mx-auto max-w-7xl px-4 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-600">
-              {t("landing.navServices")}
-            </p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-              {t("landing.benefitsTitle")}
-            </h2>
-          </div>
-          <motion.div
-            variants={stagger}
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: true, amount: 0.2 }}
-            className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
-          >
+      {/* Feature index — hairline rules, no floating card boxes */}
+      <section id="services" className="scroll-mt-24 border-y border-line bg-surface-raised py-16 lg:py-20">
+        <div className="mx-auto max-w-6xl px-5 lg:px-8">
+          <div className="h-1 w-12 bg-accent" aria-hidden="true" />
+          <h2 className="mt-4 max-w-[22ch] text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+            {t("landing.benefitsTitle")}
+          </h2>
+          <div className="mt-10 grid gap-x-14 sm:grid-cols-2">
             {features.map(({ Icon, title, desc }) => (
-              <motion.article
-                key={title}
-                variants={fadeUp}
-                {...hoverLift}
-                className="group rounded-xl border border-line bg-surface p-6 transition-colors hover:border-brand-200 hover:shadow-card-hover"
-              >
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100 transition-colors group-hover:bg-brand-600 group-hover:text-white">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h3 className="mt-4 text-base font-bold text-ink">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-ink-secondary">{desc}</p>
-              </motion.article>
+              <article key={title} className="border-t border-line py-7">
+                <div className="flex items-center gap-3">
+                  <Icon className="h-6 w-6 shrink-0 text-brand-600" aria-hidden="true" />
+                  <h3 className="font-display text-lg font-bold text-ink">{title}</h3>
+                </div>
+                <p className="mt-2 max-w-[56ch] text-sm leading-relaxed text-ink-secondary sm:ml-9">
+                  {desc}
+                </p>
+              </article>
             ))}
-          </motion.div>
+          </div>
         </div>
       </section>
 
       {/* About */}
       <section id="about" className="scroll-mt-24 bg-surface py-16 lg:py-20">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 lg:grid-cols-2 lg:gap-16 lg:px-8">
-          <div className="order-2 overflow-hidden rounded-xl border border-line bg-surface-raised p-2 shadow-card lg:order-1">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 lg:grid-cols-2 lg:gap-16 lg:px-8">
+          <div className="order-2 border-l-4 border-accent bg-surface-raised p-2 shadow-card lg:order-1">
             <img
               src="/images/worker-phone.jpg"
               alt="An Indian woman worker looks at her phone with a coworker beside her"
-              className="h-72 w-full rounded-lg object-cover sm:h-96"
+              className="h-72 w-full object-cover sm:h-96"
               width={1184}
               height={880}
               loading="lazy"
             />
           </div>
           <div className="order-1 lg:order-2">
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-600">
-              {t("landing.navAbout")}
-            </p>
-            <h2 className="mt-2 text-3xl font-bold text-ink sm:text-4xl">
+            <div className="h-1 w-12 bg-accent" aria-hidden="true" />
+            <h2 className="mt-4 text-3xl font-bold text-ink sm:text-4xl">
               {t("landing.aboutTitle")}
             </h2>
-            <p className="mt-4 text-base leading-relaxed text-ink-secondary">
+            <p className="mt-4 max-w-[52ch] text-base leading-relaxed text-ink-secondary">
               {t("landing.aboutDesc")}
             </p>
-            <ul className="mt-6 space-y-3">
+            <ul className="mt-7 border-b border-line">
               {[t("landing.aboutPoint1"), t("landing.aboutPoint2"), t("landing.aboutPoint3")].map(
                 (point) => (
-                  <li key={point} className="flex items-start gap-3 text-sm text-ink">
+                  <li key={point} className="flex items-start gap-3 border-t border-line py-3.5 text-base text-ink">
                     <CheckCircle2
                       className="mt-0.5 h-5 w-5 shrink-0 text-brand-600"
                       aria-hidden="true"
@@ -309,84 +299,80 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Schemes + benefits */}
+      {/* Welfare band — deep bridge teal, one drawn span along the base */}
       <section
         id="schemes"
-        className="relative scroll-mt-24 overflow-hidden bg-slate-950 py-16 text-white lg:py-20"
+        className="relative scroll-mt-24 overflow-hidden bg-brand-950 py-16 text-white lg:py-20"
       >
-        <div
-          className="pointer-events-none absolute inset-0 bg-dot-grid opacity-20"
+        <svg
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full text-white/10"
+          viewBox="0 0 1200 160"
+          preserveAspectRatio="none"
           aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -left-20 top-0 h-72 w-72 rounded-full bg-brand-500/25 blur-3xl"
-          aria-hidden="true"
-        />
-        <div className="relative mx-auto grid max-w-7xl gap-8 px-4 lg:grid-cols-2 lg:px-8">
+        >
+          <path
+            className="arch-line"
+            d="M0 130C160 60 380 30 600 30s440 30 600 100"
+            strokeWidth="2"
+          />
+          <path d="M0 142h1200M150 142v18M450 142v18M750 142v18M1050 142v18" stroke="currentColor" strokeWidth="2" />
+        </svg>
+        <div className="relative mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-300">
-              {t("landing.navSchemes")}
-            </p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight">{t("landing.schemesTitle")}</h2>
-            <p className="mt-3 max-w-lg text-base leading-relaxed text-slate-300">
+            <div className="h-1 w-12 bg-accent" aria-hidden="true" />
+            <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+              {t("landing.schemesTitle")}
+            </h2>
+            <p className="mt-4 max-w-[50ch] text-base leading-relaxed text-slate-200">
               {t("landing.schemesDesc")}
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-7 flex flex-wrap items-center gap-5">
               <Link
                 to="/worker/login"
-                className="inline-flex min-h-tap items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 active:scale-[0.98]"
+                className="inline-flex min-h-tap items-center rounded-lg bg-white px-5 py-3 text-sm font-semibold text-brand-800 transition hover:bg-brand-50 active:scale-[0.98]"
               >
                 {t("landing.loginWorker")}
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 to="/roles"
-                className="inline-flex min-h-tap items-center gap-2 rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10 active:scale-[0.98]"
+                className="inline-flex min-h-tap items-center rounded-lg border border-white/35 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10 active:scale-[0.98]"
               >
                 {t("landing.getStarted")}
               </Link>
             </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {[
-              {
-                to: "/worker/what-can-i-claim",
-                label: t("landing.schemesShort"),
-                Icon: FileCheck2,
-              },
-              { to: "/worker/chat", label: t("landing.sidebarAi"), Icon: Sparkles },
-              { to: "/worker/grievances", label: t("landing.grievanceShort"), Icon: Megaphone },
-              { to: "/worker/documents", label: t("landing.docWalletShort"), Icon: IdCard },
-            ].map(({ to, label, Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                className="flex min-h-tap items-center gap-3 rounded-xl bg-white/[0.06] p-4 text-sm font-semibold text-white ring-1 ring-white/10 transition hover:bg-white/10 active:scale-[0.98]"
-              >
-                <Icon className="h-5 w-5 shrink-0 text-brand-300" aria-hidden="true" />
-                {label}
-              </Link>
+          <ul className="self-center border-t border-white/15">
+            {quickLinks.map(({ to, label, Icon }) => (
+              <li key={to} className="border-b border-white/15">
+                <Link
+                  to={to}
+                  className="flex min-h-tap items-center gap-4 py-4 text-base font-semibold text-white transition hover:text-accent"
+                >
+                  <Icon className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                  {label}
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
       {/* Help */}
       <section id="help" className="scroll-mt-24 bg-surface py-16">
-        <div className="mx-auto max-w-7xl px-4 lg:px-8">
-          <div className="rounded-xl border border-line bg-surface-raised p-8 shadow-card sm:p-10">
+        <div className="mx-auto max-w-6xl px-5 lg:px-8">
+          <div className="border-l-4 border-accent bg-surface-raised p-8 shadow-card sm:p-10">
             <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-2xl font-bold text-ink sm:text-3xl">
                   {t("landing.helpTitle")}
                 </h2>
-                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary sm:text-base">
+                <p className="mt-2 max-w-[58ch] text-base leading-relaxed text-ink-secondary">
                   {t("landing.helpDesc")}
                 </p>
               </div>
               <Link
                 to="/roles"
-                className="inline-flex min-h-tap shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-brand-600/25 transition hover:bg-brand-700 active:scale-[0.98]"
+                className="inline-flex min-h-tap shrink-0 items-center gap-2 rounded-lg bg-brand-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-700 active:scale-[0.98]"
               >
                 <Phone className="h-4 w-4" aria-hidden="true" />
                 {t("landing.navLogin")}
@@ -398,9 +384,9 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className="border-t border-line bg-surface-raised">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 lg:grid-cols-4 lg:px-8">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 lg:grid-cols-4 lg:px-8">
           <div className="lg:col-span-2">
-            <Logo size={40} tagline />
+            <Logo size={38} tagline />
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-ink-secondary">
               {t("landing.heroDesc")}
             </p>
@@ -409,22 +395,22 @@ export default function LandingPage() {
             <h3 className="text-sm font-bold text-ink">{t("landing.footerLinks")}</h3>
             <ul className="mt-3 space-y-2 text-sm text-ink-secondary">
               <li>
-                <Link to="/roles" className="hover:text-brand-700">
+                <Link to="/roles" className="hover:text-brand-700 hover:underline">
                   {t("landing.navLogin")}
                 </Link>
               </li>
               <li>
-                <Link to="/worker/login" className="hover:text-brand-700">
+                <Link to="/worker/login" className="hover:text-brand-700 hover:underline">
                   {t("landing.featureIdTitle")}
                 </Link>
               </li>
               <li>
-                <a href="#schemes" className="hover:text-brand-700">
+                <a href="#schemes" className="hover:text-brand-700 hover:underline">
                   {t("landing.navSchemes")}
                 </a>
               </li>
               <li>
-                <Link to="/language" className="hover:text-brand-700">
+                <Link to="/language" className="hover:text-brand-700 hover:underline">
                   {t("landing.selectLanguage")}
                 </Link>
               </li>
@@ -440,7 +426,7 @@ export default function LandingPage() {
             </ul>
           </div>
         </div>
-        <div className="border-t border-line px-4 py-5 text-center text-xs text-ink-muted">
+        <div className="border-t border-line px-5 py-5 text-center text-xs text-ink-muted">
           © {new Date().getFullYear()} {t("landing.footerRights")}
         </div>
       </footer>

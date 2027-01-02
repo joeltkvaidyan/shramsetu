@@ -74,7 +74,7 @@ export function BottomNav() {
                     {isActive && (
                       <motion.span
                         layoutId="bottomnav-active-pill"
-                        className="absolute inset-0 rounded-xl bg-brand-50 dark:bg-brand-900/40"
+                        className="absolute inset-x-2.5 top-0 h-[3px] rounded-full bg-accent"
                         transition={{ duration: 0.22, ease: EASE }}
                         aria-hidden="true"
                       />
